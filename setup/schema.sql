@@ -325,4 +325,53 @@ create policy dolbat_trends_public on public.dolbat_trends for select to anon, a
 create policy dolbat_trends_publish on public.dolbat_trends for insert to authenticated
 with check (author = (select auth.uid()) and (select dolbal_internal.member_ok()));
 
+-- Keep the verification name out of directory queries, including for approved members.
+create function dolbal_internal.own_member_name() returns text
+language sql stable security definer set search_path = '' as $$
+  select member_name from public.dolbal_profiles where id = (select auth.uid())
+$$;
+create function public.dolbal_own_member_name() returns text
+language sql stable security invoker set search_path = '' as $$
+  select dolbal_internal.own_member_name()
+$$;
+revoke all on function dolbal_internal.own_member_name(), public.dolbal_own_member_name() from public, anon, authenticated;
+grant execute on function dolbal_internal.own_member_name(), public.dolbal_own_member_name() to authenticated;
+
+grant update (nickname, member_name, role, department, bio) on public.dolbal_profiles to authenticated;
+drop policy dolbal_grad_visibility on public.dolbal_profiles;
+create policy dolbal_profile_edit_own on public.dolbal_profiles for update to authenticated
+using (id = (select auth.uid())) with check (id = (select auth.uid()));
+
+grant delete on public.dolbal_employment to authenticated;
+create policy dolbal_employment_delete_own on public.dolbal_employment for delete to authenticated
+using (profile_id = (select auth.uid()));
+
+create function public.dolbal_update_profile(
+  p_nickname text, p_member_name text, p_role text, p_department text, p_bio text,
+  p_company text, p_industry text, p_listed boolean
+) returns void language plpgsql security invoker set search_path = '' as $$
+declare
+  member_id uuid := auth.uid();
+begin
+  if coalesce(p_department, '') !~ '[^[:space:]]' then
+    raise exception 'Department required' using errcode = '23514';
+  end if;
+  update public.dolbal_profiles
+    set nickname = btrim(p_nickname), member_name = btrim(p_member_name), role = p_role,
+        department = btrim(p_department), bio = btrim(coalesce(p_bio, '')),
+        listed = p_role = '졸업생' and coalesce(p_listed, false)
+    where id = member_id;
+  if not found then raise exception 'Profile required' using errcode = '42501'; end if;
+  if p_role = '졸업생' then
+    insert into public.dolbal_employment(profile_id, company, industry)
+      values (member_id, btrim(coalesce(p_company, '')), btrim(coalesce(p_industry, '')))
+      on conflict (profile_id) do update set company = excluded.company, industry = excluded.industry;
+  else
+    delete from public.dolbal_employment where profile_id = member_id;
+  end if;
+end;
+$$;
+revoke all on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
+grant execute on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean) to authenticated;
+
 commit;

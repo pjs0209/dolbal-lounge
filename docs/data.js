@@ -118,6 +118,14 @@ const Club = (() => {
     ["a3","q3","mentor2","공동 결과물 옆에 직접 만든 시안과 피드백으로 바뀐 부분을 붙였어요. 과정이 보이니 역할도 자연스럽게 드러났습니다."],
     ["a4","q5","mentor3","저희는 먼저 회전수가 모터축 기준인지 출력축 기준인지 적어 뒀어요. 그다음 같은 시간 구간의 엔코더 기록과 출력축 영상에서 센 회전수를 비교했어요."]
   ].map(([id,question_id,author,body])=>({id,question_id,author,...sampleAuthor(author),body,created_at:when(.5),photo:null}));
+  if(demo){
+    for(const id of ["visitor","grad"]){
+      try{
+        const patch=JSON.parse(localStorage.getItem("dolbat-demo-profile:"+id));
+        if(patch)Object.assign(profiles.find(p=>p.id===id),patch);
+      }catch{}
+    }
+  }
   const sample={profiles,questions:sampleQuestions,answers:sampleReplies};
   let role="visitor";
   try{role=localStorage.getItem("dolbal-demo-role")==="grad"?"grad":"visitor";}catch{}
@@ -210,13 +218,21 @@ const Club = (() => {
     }
     if(!await rpc("delete_own_question",{p_id:id}))throw Error("내 질문만 삭제할 수 있어요.");
   }
-  async function saveWork({company,industry,listed}){
+  function ownMemberName(){
     if(demo){
-      if(role!=="grad")throw Error("졸업생만 근무 정보를 수정할 수 있어요.");
-      localStorage.setItem(demoWorkKey,JSON.stringify({company,industry,listed}));
-      demoGrad.employment={company,industry};demoGrad.listed=listed;return;
+      const me=profiles.find(p=>p.id===role);
+      return me.member_name??me.name;
     }
-    await rpc("save_employment",{p_company:company,p_industry:industry,p_listed:listed});
+    return rpc("own_member_name",{});
+  }
+  const profileParams=p=>({p_nickname:p.nickname,p_member_name:p.member_name,p_role:p.role,
+    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_company:p.company,p_industry:p.industry});
+  async function updateProfile(p){
+    if(!demo)return rpc("update_profile",profileParams(p));
+    const {company,industry,...fields}=p;
+    const patch={...fields,employment:p.role==="졸업생"?{company,industry}:null};
+    localStorage.setItem("dolbat-demo-profile:"+role,JSON.stringify(patch));
+    Object.assign(profiles.find(member=>member.id===role),patch);
   }
   function industries(){
     if(demo)return profiles.filter(p=>p.approved&&p.role==="졸업생").map(p=>p.employment?.industry).filter(Boolean);
@@ -240,7 +256,7 @@ const Club = (() => {
     }
   }
   const trendCols="id,title,category,source_url,summary,created_at";
-  return {demo,ready,sample,load,put,details,download,deleteQuestion,saveWork,industries,
+  return {demo,ready,sample,load,put,details,download,deleteQuestion,ownMemberName,updateProfile,industries,
     projects:cursor=>publicFeed("dolbat_projects",projectCols,6,cursor),
     registerProject:project=>publishCard("dolbat_projects",project,"이미 등록된 GitHub 저장소예요."),
     trends:cursor=>publicFeed("dolbat_trends",trendCols,10,cursor),
@@ -248,8 +264,7 @@ const Club = (() => {
 
     hasSession:()=>!!session,role:()=>role,setRole:r=>{role=r==="grad"?"grad":"visitor";localStorage.setItem("dolbal-demo-role",role);},
     authenticate,
-    join:p=>rpc("join_member",{p_nickname:p.nickname,p_member_name:p.member_name,p_role:p.role,
-      p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_company:p.company,p_industry:p.industry}),
+    join:p=>rpc("join_member",profileParams(p)),
     logout:async()=>{try{if(session)await api("/auth/v1/logout?scope=local",{method:"POST",auth:true});}finally{saveSession(null);}}
   };
 })();
