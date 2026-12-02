@@ -3,7 +3,7 @@ create schema dolbal_internal;
 revoke all on schema dolbal_internal from public, anon, authenticated;
 grant usage on schema dolbal_internal to authenticated;
 create type public.dolbal_field as enum ('기획·PM','디자인','개발·데이터','기계·로봇','취업·진로','기타','기계설계·해석','전자회로·전력','임베디드·제어','자소서','면접','대회','포트폴리오');
-create table public.dolbal_profiles (
+create table public.dolbat_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   nickname text not null check (length(btrim(nickname)) between 1 and 20),
   member_name text not null check (length(btrim(member_name)) between 1 and 32),
@@ -16,17 +16,17 @@ create table public.dolbal_profiles (
 );
 create function dolbal_internal.member_ok() returns boolean
 language sql stable security definer set search_path='' as $$
-  select exists(select 1 from public.dolbal_profiles where id=(select auth.uid()) and approved)
+  select exists(select 1 from public.dolbat_profiles where id=(select auth.uid()) and approved)
 $$;
 revoke all on function dolbal_internal.member_ok() from public, anon, authenticated;
 grant execute on function dolbal_internal.member_ok() to authenticated;
 create domain public.dolbal_photo as text check (
   value is null or (octet_length(value) between 35 and 650000 and value ~ '^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]*={0,2}$')
 );
-create table public.dolbal_questions (
+create table public.dolbat_questions (
   id uuid primary key default gen_random_uuid(),
-  author uuid not null references public.dolbal_profiles(id) on delete cascade,
-  target uuid references public.dolbal_profiles(id) on delete set null,
+  author uuid not null references public.dolbat_profiles(id) on delete cascade,
+  target uuid references public.dolbat_profiles(id) on delete set null,
   field public.dolbal_field,
   title text not null check (length(btrim(title)) between 2 and 120),
   body text not null check (length(btrim(body)) between 1 and 5000),
@@ -41,10 +41,10 @@ create table public.dolbal_questions (
   ),
   created_at timestamptz not null default now()
 );
-create table public.dolbal_answers (
+create table public.dolbat_answers (
   id uuid primary key default gen_random_uuid(),
-  question_id uuid not null references public.dolbal_questions(id) on delete cascade,
-  author uuid not null references public.dolbal_profiles(id) on delete cascade,
+  question_id uuid not null references public.dolbat_questions(id) on delete cascade,
+  author uuid not null references public.dolbat_profiles(id) on delete cascade,
   body text not null check (length(btrim(body)) between 1 and 5000),
   photo public.dolbal_photo,
   author_name text,
@@ -57,29 +57,29 @@ create table public.dolbal_answers (
   ),
   created_at timestamptz not null default now()
 );
-create index dolbal_questions_author on public.dolbal_questions(author);
-create index dolbal_questions_target on public.dolbal_questions(target);
-create index dolbal_answers_question on public.dolbal_answers(question_id,id);
-create index dolbal_answers_author on public.dolbal_answers(author);
-alter table public.dolbal_profiles enable row level security;
-alter table public.dolbal_questions enable row level security;
-alter table public.dolbal_answers enable row level security;
-revoke all on public.dolbal_profiles, public.dolbal_questions, public.dolbal_answers from public, anon, authenticated;
-grant select (id,nickname,role,department,field,bio,listed,approved), insert (id,nickname,member_name,role,department,field,bio,listed) on public.dolbal_profiles to authenticated;
-grant select, insert (id,author,target,author_name,author_department,author_class,field,title,body,photo) on public.dolbal_questions to authenticated;
-grant select, insert (id,author,question_id,author_name,author_department,author_class,body,photo) on public.dolbal_answers to authenticated;
-create policy dolbal_profiles_read on public.dolbal_profiles for select to authenticated
+create index dolbal_questions_author on public.dolbat_questions(author);
+create index dolbal_questions_target on public.dolbat_questions(target);
+create index dolbal_answers_question on public.dolbat_answers(question_id,id);
+create index dolbal_answers_author on public.dolbat_answers(author);
+alter table public.dolbat_profiles enable row level security;
+alter table public.dolbat_questions enable row level security;
+alter table public.dolbat_answers enable row level security;
+revoke all on public.dolbat_profiles, public.dolbat_questions, public.dolbat_answers from public, anon, authenticated;
+grant select (id,nickname,role,department,field,bio,listed,approved), insert (id,nickname,member_name,role,department,field,bio,listed) on public.dolbat_profiles to authenticated;
+grant select, insert (id,author,target,author_name,author_department,author_class,field,title,body,photo) on public.dolbat_questions to authenticated;
+grant select, insert (id,author,question_id,author_name,author_department,author_class,body,photo) on public.dolbat_answers to authenticated;
+create policy dolbal_profiles_read on public.dolbat_profiles for select to authenticated
 using (id=(select auth.uid()) or (approved and (select dolbal_internal.member_ok())));
-create policy dolbal_profiles_request on public.dolbal_profiles for insert to authenticated
+create policy dolbal_profiles_request on public.dolbat_profiles for insert to authenticated
 with check (id=(select auth.uid()) and not approved);
-create policy dolbal_questions_read on public.dolbal_questions for select to authenticated
+create policy dolbal_questions_read on public.dolbat_questions for select to authenticated
 using ((select dolbal_internal.member_ok()));
-create policy dolbal_questions_write on public.dolbal_questions for insert to authenticated
+create policy dolbal_questions_write on public.dolbat_questions for insert to authenticated
 with check (author=(select auth.uid()) and (select dolbal_internal.member_ok()) and
-  (target is null or exists(select 1 from public.dolbal_profiles p where p.id=target and p.approved and p.listed and p.role='졸업생')));
-create policy dolbal_answers_read on public.dolbal_answers for select to authenticated
+  (target is null or exists(select 1 from public.dolbat_profiles p where p.id=target and p.approved and p.listed and p.role='졸업생')));
+create policy dolbal_answers_read on public.dolbat_answers for select to authenticated
 using ((select dolbal_internal.member_ok()));
-create policy dolbal_answers_write on public.dolbal_answers for insert to authenticated
+create policy dolbal_answers_write on public.dolbat_answers for insert to authenticated
 with check (author=(select auth.uid()) and (select dolbal_internal.member_ok()));
 create table dolbal_internal.signup_window (
   bucket timestamptz primary key,
@@ -101,44 +101,44 @@ end;
 $$;
 revoke all on function public.dolbal_allow_signup() from public, anon, authenticated;
 grant execute on function public.dolbal_allow_signup() to service_role;
-create table public.dolbal_employment (
-  profile_id uuid primary key references public.dolbal_profiles(id) on delete cascade,
+create table public.dolbat_employment (
+  profile_id uuid primary key references public.dolbat_profiles(id) on delete cascade,
   company text not null default '' check (length(company) <= 160),
   industry text not null default '' check (length(industry) <= 160)
 );
-alter table public.dolbal_employment enable row level security;
-revoke all on public.dolbal_employment from public, anon, authenticated;
+alter table public.dolbat_employment enable row level security;
+revoke all on public.dolbat_employment from public, anon, authenticated;
 grant select, insert (profile_id, company, industry), update (company, industry)
-  on public.dolbal_employment to authenticated;
+  on public.dolbat_employment to authenticated;
 
-create policy dolbal_employment_read on public.dolbal_employment for select to authenticated
+create policy dolbal_employment_read on public.dolbat_employment for select to authenticated
 using (profile_id = (select auth.uid()) or (
   (select dolbal_internal.member_ok()) and exists (
-    select 1 from public.dolbal_profiles p where p.id = profile_id
+    select 1 from public.dolbat_profiles p where p.id = profile_id
       and p.role = '졸업생' and p.approved and p.listed
   )
 ));
-create policy dolbal_employment_insert on public.dolbal_employment for insert to authenticated
+create policy dolbal_employment_insert on public.dolbat_employment for insert to authenticated
 with check (profile_id = (select auth.uid()) and exists (
-  select 1 from public.dolbal_profiles p where p.id = profile_id and p.role = '졸업생'
+  select 1 from public.dolbat_profiles p where p.id = profile_id and p.role = '졸업생'
 ));
-create policy dolbal_employment_update on public.dolbal_employment for update to authenticated
+create policy dolbal_employment_update on public.dolbat_employment for update to authenticated
 using (profile_id = (select auth.uid()))
 with check (profile_id = (select auth.uid()) and exists (
-  select 1 from public.dolbal_profiles p where p.id = profile_id and p.role = '졸업생'
+  select 1 from public.dolbat_profiles p where p.id = profile_id and p.role = '졸업생'
 ));
 
-grant update (listed) on public.dolbal_profiles to authenticated;
-create policy dolbal_grad_visibility on public.dolbal_profiles for update to authenticated
+grant update (listed) on public.dolbat_profiles to authenticated;
+create policy dolbal_grad_visibility on public.dolbat_profiles for update to authenticated
 using (id = (select auth.uid()) and role = '졸업생')
 with check (id = (select auth.uid()) and role = '졸업생');
 
 create function public.dolbal_save_employment(p_company text, p_industry text, p_listed boolean)
 returns void language plpgsql security invoker set search_path = '' as $$
 begin
-  update public.dolbal_profiles set listed = p_listed where id = auth.uid() and role = '졸업생';
+  update public.dolbat_profiles set listed = p_listed where id = auth.uid() and role = '졸업생';
   if not found then raise exception 'Graduate profile required' using errcode = '42501'; end if;
-  insert into public.dolbal_employment(profile_id, company, industry)
+  insert into public.dolbat_employment(profile_id, company, industry)
   values (auth.uid(), btrim(coalesce(p_company,'')), btrim(coalesce(p_industry,'')))
   on conflict (profile_id) do update set company = excluded.company, industry = excluded.industry;
 end;
@@ -153,7 +153,7 @@ begin
   ) then
     raise exception 'Company and industry are required for graduate registration' using errcode = '23514';
   end if;
-  insert into public.dolbal_profiles(id,nickname,member_name,role,department,bio)
+  insert into public.dolbat_profiles(id,nickname,member_name,role,department,bio)
   values (auth.uid(),p_nickname,p_member_name,p_role,p_department,p_bio);
   if p_role = '졸업생' then
     perform public.dolbal_save_employment(p_company,p_industry,p_listed);
@@ -171,7 +171,7 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(array_agg(labels.label order by labels.label), array[]::text[])
   from (
     select min(btrim(e.industry)) as label
-    from public.dolbal_employment e join public.dolbal_profiles p on p.id = e.profile_id
+    from public.dolbat_employment e join public.dolbat_profiles p on p.id = e.profile_id
     where (select auth.uid()) is not null and p.approved and p.role = '졸업생'
       and e.industry ~ '[^[:space:]]'
     group by lower(regexp_replace(btrim(e.industry), '[[:space:]]+', ' ', 'g'))
@@ -186,7 +186,7 @@ $$;
 revoke all on function public.dolbal_industry_options() from public, anon, authenticated;
 grant execute on function public.dolbal_industry_options() to authenticated;
 
-alter table public.dolbal_questions
+alter table public.dolbat_questions
   add column attachment_path text,
   add column attachment_name text,
   add constraint dolbal_question_attachment check (
@@ -195,7 +195,7 @@ alter table public.dolbal_questions
       and length(attachment_name) between 1 and 255
       and attachment_path ~ ('^' || author::text || '/questions/' || id::text || '/[0-9a-f-]{36}$'))
   );
-alter table public.dolbal_answers
+alter table public.dolbat_answers
   add column attachment_path text,
   add column attachment_name text,
   add constraint dolbal_answer_attachment check (
@@ -204,7 +204,7 @@ alter table public.dolbal_answers
       and length(attachment_name) between 1 and 255
       and attachment_path ~ ('^' || author::text || '/answers/' || id::text || '/[0-9a-f-]{36}$'))
   );
-grant insert (attachment_path, attachment_name) on public.dolbal_questions, public.dolbal_answers to authenticated;
+grant insert (attachment_path, attachment_name) on public.dolbat_questions, public.dolbat_answers to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('dolbat-attachments', 'dolbat-attachments', false, 12582912);
@@ -219,39 +219,39 @@ create policy dolbat_attachment_read on storage.objects for select to authentica
 using (
   bucket_id = 'dolbat-attachments' and (select dolbal_internal.member_ok()) and (
     (storage.foldername(name))[1] = (select auth.uid())::text
-    or exists (select 1 from public.dolbal_questions q where q.attachment_path = objects.name)
-    or exists (select 1 from public.dolbal_answers a where a.attachment_path = objects.name)
+    or exists (select 1 from public.dolbat_questions q where q.attachment_path = objects.name)
+    or exists (select 1 from public.dolbat_answers a where a.attachment_path = objects.name)
   )
 );
 create policy dolbat_attachment_discard on storage.objects for delete to authenticated
 using (
   bucket_id = 'dolbat-attachments' and (select dolbal_internal.member_ok())
   and (storage.foldername(name))[1] = (select auth.uid())::text
-  and not exists (select 1 from public.dolbal_questions q where q.attachment_path = objects.name)
-  and not exists (select 1 from public.dolbal_answers a where a.attachment_path = objects.name)
+  and not exists (select 1 from public.dolbat_questions q where q.attachment_path = objects.name)
+  and not exists (select 1 from public.dolbat_answers a where a.attachment_path = objects.name)
 );
 
-create index dolbal_questions_attachment_path on public.dolbal_questions(attachment_path) where attachment_path is not null;
-create index dolbal_answers_attachment_path on public.dolbal_answers(attachment_path) where attachment_path is not null;
+create index dolbal_questions_attachment_path on public.dolbat_questions(attachment_path) where attachment_path is not null;
+create index dolbal_answers_attachment_path on public.dolbat_answers(attachment_path) where attachment_path is not null;
 
-alter table public.dolbal_questions add column deleted_at timestamptz;
+alter table public.dolbat_questions add column deleted_at timestamptz;
 
-create policy dolbal_questions_visible on public.dolbal_questions as restrictive for select to authenticated
+create policy dolbal_questions_visible on public.dolbat_questions as restrictive for select to authenticated
 using (deleted_at is null);
-create policy dolbal_answers_parent_visible on public.dolbal_answers as restrictive for select to authenticated
-using (exists (select 1 from public.dolbal_questions q where q.id = question_id));
-create policy dolbal_answers_parent_open on public.dolbal_answers as restrictive for insert to authenticated
-with check (exists (select 1 from public.dolbal_questions q where q.id = question_id));
+create policy dolbal_answers_parent_visible on public.dolbat_answers as restrictive for select to authenticated
+using (exists (select 1 from public.dolbat_questions q where q.id = question_id));
+create policy dolbal_answers_parent_open on public.dolbat_answers as restrictive for insert to authenticated
+with check (exists (select 1 from public.dolbat_questions q where q.id = question_id));
 
 create function dolbal_internal.delete_own_question(p_id uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   if not dolbal_internal.member_ok() then return false; end if;
-  update public.dolbal_questions
+  update public.dolbat_questions
   set deleted_at = now()
   where id = p_id and author = (select auth.uid()) and deleted_at is null;
   if found then return true; end if;
-  return exists (select 1 from public.dolbal_questions
+  return exists (select 1 from public.dolbat_questions
     where id = p_id and author = (select auth.uid()) and deleted_at is not null);
 end;
 $$;
@@ -271,16 +271,16 @@ create function dolbal_internal.owns_staged_attachment(p_path text) returns bool
 language sql stable security definer set search_path = '' as $$
   select split_part(p_path, '/', 1) = (select auth.uid())::text
     and dolbal_internal.member_ok()
-    and not exists (select 1 from public.dolbal_questions q where q.attachment_path = p_path)
-    and not exists (select 1 from public.dolbal_answers a where a.attachment_path = p_path);
+    and not exists (select 1 from public.dolbat_questions q where q.attachment_path = p_path)
+    and not exists (select 1 from public.dolbat_answers a where a.attachment_path = p_path);
 $$;
 revoke all on function dolbal_internal.owns_staged_attachment(text) from public, anon, authenticated;
 grant execute on function dolbal_internal.owns_staged_attachment(text) to authenticated;
 
 alter policy dolbat_attachment_read on storage.objects using (
   bucket_id = 'dolbat-attachments' and (select dolbal_internal.member_ok()) and (
-    exists (select 1 from public.dolbal_questions q where q.attachment_path = objects.name)
-    or exists (select 1 from public.dolbal_answers a where a.attachment_path = objects.name)
+    exists (select 1 from public.dolbat_questions q where q.attachment_path = objects.name)
+    or exists (select 1 from public.dolbat_answers a where a.attachment_path = objects.name)
     or dolbal_internal.owns_staged_attachment(name)
   )
 );
@@ -290,7 +290,7 @@ alter policy dolbat_attachment_discard on storage.objects using (
 
 create table public.dolbat_projects (
   id uuid primary key,
-  author uuid references public.dolbal_profiles(id) on delete set null default auth.uid(),
+  author uuid references public.dolbat_profiles(id) on delete set null default auth.uid(),
   title text not null check (char_length(title) between 1 and 100 and title ~ '[^[:space:]]'),
   repository_url text not null check (repository_url ~ '^https://github[.]com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}$'),
   description text not null check (char_length(description) between 1 and 700 and description ~ '[^[:space:]]'),
@@ -309,7 +309,7 @@ with check (author = (select auth.uid()) and (select dolbal_internal.member_ok()
 
 create table public.dolbat_trends (
   id uuid primary key,
-  author uuid references public.dolbal_profiles(id) on delete set null default auth.uid(),
+  author uuid references public.dolbat_profiles(id) on delete set null default auth.uid(),
   title text not null check (char_length(title) between 1 and 120 and title ~ '[^[:space:]]'),
   category text not null check (category in ('논문·연구','기술 트렌드','개발 도구','기타')),
   source_url text not null check (char_length(source_url) <= 2048 and source_url ~ '^https://[^[:space:]]+$'),
@@ -328,7 +328,7 @@ with check (author = (select auth.uid()) and (select dolbal_internal.member_ok()
 -- Keep the verification name out of directory queries, including for approved members.
 create function dolbal_internal.own_member_name() returns text
 language sql stable security definer set search_path = '' as $$
-  select member_name from public.dolbal_profiles where id = (select auth.uid())
+  select member_name from public.dolbat_profiles where id = (select auth.uid())
 $$;
 create function public.dolbal_own_member_name() returns text
 language sql stable security invoker set search_path = '' as $$
@@ -337,13 +337,13 @@ $$;
 revoke all on function dolbal_internal.own_member_name(), public.dolbal_own_member_name() from public, anon, authenticated;
 grant execute on function dolbal_internal.own_member_name(), public.dolbal_own_member_name() to authenticated;
 
-grant update (nickname, member_name, role, department, bio) on public.dolbal_profiles to authenticated;
-drop policy dolbal_grad_visibility on public.dolbal_profiles;
-create policy dolbal_profile_edit_own on public.dolbal_profiles for update to authenticated
+grant update (nickname, member_name, role, department, bio) on public.dolbat_profiles to authenticated;
+drop policy dolbal_grad_visibility on public.dolbat_profiles;
+create policy dolbal_profile_edit_own on public.dolbat_profiles for update to authenticated
 using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
-grant delete on public.dolbal_employment to authenticated;
-create policy dolbal_employment_delete_own on public.dolbal_employment for delete to authenticated
+grant delete on public.dolbat_employment to authenticated;
+create policy dolbal_employment_delete_own on public.dolbat_employment for delete to authenticated
 using (profile_id = (select auth.uid()));
 
 create function public.dolbal_update_profile(
@@ -356,18 +356,18 @@ begin
   if coalesce(p_department, '') !~ '[^[:space:]]' then
     raise exception 'Department required' using errcode = '23514';
   end if;
-  update public.dolbal_profiles
+  update public.dolbat_profiles
     set nickname = btrim(p_nickname), member_name = btrim(p_member_name), role = p_role,
         department = btrim(p_department), bio = btrim(coalesce(p_bio, '')),
         listed = p_role = '졸업생' and coalesce(p_listed, false)
     where id = member_id;
   if not found then raise exception 'Profile required' using errcode = '42501'; end if;
   if p_role = '졸업생' then
-    insert into public.dolbal_employment(profile_id, company, industry)
+    insert into public.dolbat_employment(profile_id, company, industry)
       values (member_id, btrim(coalesce(p_company, '')), btrim(coalesce(p_industry, '')))
       on conflict (profile_id) do update set company = excluded.company, industry = excluded.industry;
   else
-    delete from public.dolbal_employment where profile_id = member_id;
+    delete from public.dolbat_employment where profile_id = member_id;
   end if;
 end;
 $$;

@@ -16,7 +16,7 @@
 
 ### 운영진의 부원 승인
 
-운영자는 [회원 관리 화면](https://supabase.com/dashboard/project/wpguhpvljckqoammlyvj/editor)에서 `dolbal_profiles`를 선택합니다. `approved = false`인 신청자의 `member_name`과 구분을 동아리 명단으로 확인한 후 해당 행의 `approved`를 true로 저장합니다. 승인 취소는 false로 되돌립니다. 가입자는 **내 가입 상태 → 상태 새로고침**을 누릅니다. 실명 확인용 값은 일반 회원의 API 조회에서 제외됩니다.
+운영자는 [회원 관리 화면](https://supabase.com/dashboard/project/wpguhpvljckqoammlyvj/editor)에서 `dolbat_profiles`를 선택합니다. `approved = false`인 신청자의 `member_name`과 구분을 동아리 명단으로 확인한 후 해당 행의 `approved`를 true로 저장합니다. 승인 취소는 false로 되돌립니다. 가입자는 **내 가입 상태 → 상태 새로고침**을 누릅니다. 실명 확인용 값은 일반 회원의 API 조회에서 제외됩니다.
 
 ### 질문과 사진
 
