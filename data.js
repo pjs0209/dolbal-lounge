@@ -68,8 +68,8 @@ const Club = (() => {
     }
     saveSession(result);
   }
-  const profileCols="id,nickname,role,department,bio,listed,approved,employment:dolbal_employment(company,industry)";
-  const table=(name,query="",opts={})=>api("/rest/v1/dolbal_"+name+(query?"?"+query:""),{auth:true,...opts});
+  const profileCols="id,nickname,role,department,bio,listed,approved,employment:dolbat_employment(company,industry)";
+  const table=(name,query="",opts={})=>api("/rest/v1/dolbat_"+name+(query?"?"+query:""),{auth:true,...opts});
   async function all(name,select,order){
     const rows=[];let cursor="";
     for(;;){
