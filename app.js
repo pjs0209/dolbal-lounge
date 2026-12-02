@@ -343,16 +343,12 @@ async function wireIndustry(onChange=()=>{}){
 function workValues(form){
   return {company:form.get("company").trim(),industry:(form.get("industry_choice")||form.get("industry")).trim(),listed:form.has("listed")};
 }
-function editWork(){
-  if(state.me?.role!=="졸업생")return;
-  popup("근무 정보 수정",'<form id="work" class="form">'+workFields(state.me)+visibilityField(state.me.listed)+errSlot+'<button class="solid" type="submit">저장</button></form>');
-  wireIndustry();
-  formRun($("#work"),async f=>{
-    await Club.saveWork(workValues(f));
-    await refresh();
-    if(phase==="error")throw Error("저장한 프로필을 다시 불러와 주세요.");
-    close();toast("근무 정보를 저장했어요.");
-  });
+async function editProfile(){
+  if(!state.me)return;
+  const version=detailVersion, me=state.me;
+  const name=await Club.ownMemberName();
+  if(!modal.open||detailVersion!==version||me.id!==state.me?.id)return;
+  profileForm({...me,member_name:name});
 }
 function activitySections(){
   if(!state.me?.approved)return "";
@@ -386,11 +382,11 @@ async function deleteQuestion(id){
   toast("질문을 삭제했어요.");
 }
 function account(){
-  const editButton=state.me?.role==="졸업생"?button("editWork","근무 정보 수정"):"";
+  const editButton=state.me?button("editProfile","내 정보 수정"):"";
   if(Club.demo){popup("체험할 부원 선택",note+'<div class="chips">'+button("role","재학생으로 체험",Club.role()==="visitor"?"solid":"outline","visitor")+button("role","졸업생으로 체험",Club.role()==="grad"?"solid":"outline","grad")+editButton+'</div>'+activitySections());return;}
   if(!Club.ready){popup("부원 로그인",'<p class="hint">운영 서버 연결을 준비 중이에요.</p>');return;}
   if(!Club.hasSession()){login();return;}
-  if(!state.me){join();return;}
+  if(!state.me){profileForm();return;}
   popup(state.me.approved?"내 프로필":"내 가입 상태",'<p class="hint">'+(state.me.approved?"승인된 돌밭 부원이에요.":"운영진이 부원 여부를 확인하고 있어요. 승인 후 이 화면에서 상태를 새로 확인할 수 있어요.")+'</p><p>'+esc(state.me.nickname)+' · '+esc([state.me.department,state.me.role].filter(Boolean).join(' · '))+'</p><div class="chips">'+editButton+button("check","상태 새로고침")+button("logout","로그아웃")+'</div>'+activitySections());
 }
 function login(isNew=false){
@@ -406,29 +402,44 @@ function login(isNew=false){
     await refresh();if(phase==="error")throw Error(failure);if(state.me?.approved)close();else account();
   });
 }
-function join(){
-  popup("돌밭 부원 가입 신청",'<form class="form" id="join"><p class="dim">운영진이 부원 여부를 확인한 뒤 게시판이 열려요.</p><label>부원 확인용 이름<input name="member_name" maxlength="32" required><small>운영진에게만 표시됩니다.</small></label><label>게시판 닉네임<input name="nickname" maxlength="20" required></label><label>구분<select id="roleSelect" name="role">'+picks(["재학생","졸업생"])+'</select></label><label>전공<input type="text" name="department" required placeholder="예: 기계공학과"></label><div id="mentorOpt" class="work-fields" hidden>'+workFields({},true)+'<label>한 줄 소개<input name="bio" maxlength="160"></label>'+visibilityField()+'</div>'+errSlot+'<button type="submit" class="solid">가입 신청</button></form>'+button("logout","로그아웃","switch"));
-  const form=$("#join");
-  const roleSelect=$("#roleSelect");
+function profileForm(profile){
+  const editing=Boolean(profile), me=profile||{};
+  const note=editing?"":"<p class='dim'>운영진이 부원 여부를 확인한 뒤 게시판이 열려요.</p>";
+  const bio='<label>한 줄 소개<input name="bio" maxlength="160" value="'+esc(me.bio)+'"></label>';
+  popup(editing?"내 정보 수정":"돌밭 부원 가입 신청",'<form class="form" id="memberForm">'+note+
+    '<label>부원 확인용 이름<input name="member_name" maxlength="32" required value="'+esc(me.member_name)+'"><small>본인과 운영진에게만 표시됩니다.</small></label>'+
+    '<label>게시판 닉네임<input name="nickname" maxlength="20" required value="'+esc(me.nickname)+'"></label>'+
+    '<label>구분<select name="role">'+picks(["재학생","졸업생"],me.role)+'</select></label>'+
+    '<label>전공<input name="department" required placeholder="예: 기계공학과" value="'+esc(me.department)+'"></label>'+
+    (editing?bio:"")+'<div id="mentorOpt" class="work-fields" hidden>'+workFields(me,!editing)+(editing?"":bio)+visibilityField(me.listed)+'</div>'+
+    (me.role==="졸업생"?'<small id="studentChange" hidden>재학생으로 저장하면 근무 정보가 삭제되고 선배 목록에서 내려갑니다.</small>':"")+
+    errSlot+'<button type="submit" class="solid">'+(editing?"변경사항 저장":"가입 신청")+'</button></form>'+
+    (editing?button("account","취소","switch"):button("logout","로그아웃","switch")));
+  const form=$("#memberForm");
   function syncWorkRequirements(){
-    const graduate=roleSelect.value==="졸업생";
+    const graduate=form.elements.role.value==="졸업생";
     $("#mentorOpt").hidden=!graduate;
-    form.elements.company.required=graduate;
-    form.elements.industry.required=graduate&&!form.elements.industry_choice.value;
+    if($("#studentChange"))$("#studentChange").hidden=graduate;
+    form.elements.company.required=graduate&&!editing;
+    form.elements.industry.required=graduate&&!editing&&!form.elements.industry_choice.value;
   }
-  roleSelect.onchange=syncWorkRequirements;
+  form.elements.role.onchange=syncWorkRequirements;
   wireIndustry(syncWorkRequirements);
   syncWorkRequirements();
   formRun(form,async f=>{
-    const role=f.get("role");
-    const graduate=role==="졸업생";
+    const role=f.get("role"), graduate=role==="졸업생";
     const work=graduate?workValues(f):{company:"",industry:"",listed:false};
-    if(graduate && (!work.company||!work.industry))throw Error("근무 회사와 업종을 입력해 주세요.");
-    await Club.join({nickname:f.get("nickname").trim(),member_name:f.get("member_name").trim(),role,
-      department:readMajor(f.get("department")),bio:graduate?f.get("bio").trim():"",...work});
+    if(!editing&&graduate&&(!work.company||!work.industry))throw Error("근무 회사와 업종을 입력해 주세요.");
+    const nickname=f.get("nickname").trim(), member_name=f.get("member_name").trim();
+    if(!nickname||!member_name)throw Error("이름과 닉네임을 입력해 주세요.");
+    const values={nickname,member_name,role,department:readMajor(f.get("department")),
+      bio:(editing||graduate)?f.get("bio").trim():"",...work};
+    if(editing)await Club.updateProfile(values);
+    else await Club.join(values);
     await refresh();
-    if(phase==="error")throw Error(failure);
+    if(phase==="error")throw Error("저장한 정보를 다시 불러와 주세요.");
     account();
+    if(editing)toast("내 정보를 저장했어요.");
   });
 }
 function compose(target=""){
@@ -464,7 +475,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]
   case "confirmDelete":confirmQuestionDelete(id);break;
   case "deleteQuestion":b.disabled=true;try{await deleteQuestion(id);}finally{b.disabled=false;}break;
   case "attachment":b.disabled=true;try{await saveAttachment(b);}finally{b.disabled=false;}break;
-  case "editWork":editWork();break;case "profile":profile(id);break;case "read":await read(id);break;case "new":compose(id);break;
+  case "editProfile":await editProfile();break;case "profile":profile(id);break;case "read":await read(id);break;case "new":compose(id);break;
   case "status":status=id;paint();break;
   case "mentors":case "questions":location.hash=act;break;
   case "retry":await refresh();break;case "account":account();break;case "login":login();break;case "enroll":login(true);break;
