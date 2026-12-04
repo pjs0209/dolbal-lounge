@@ -128,3 +128,29 @@
 .trend-figure { margin: 1rem 0; max-width: 44rem; }
 .trend-figure img { display: block; width: auto; max-width: 100%; max-height: 26rem; height: auto; border-radius: .5rem; }
 .trend-figure figcaption { margin-top: .4rem; color: var(--muted); font-size: .85rem; }
+
+.trends-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:1.15rem }
+.trend-preview { display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:white; color:var(--ink) }
+.trend-preview:hover { border-color:#83a28e; box-shadow:0 4px 18px #18382c12 }
+.trend-cover { display:block; width:100%; aspect-ratio:2 / 1; object-fit:cover; object-position:center; background:#eaf0e7 }
+.trend-preview-copy { padding:1.15rem }
+.trend-preview h2 { font-size:clamp(1.12rem,1.6vw,1.45rem); line-height:1.45; margin:.65rem 0 .4rem; overflow-wrap:anywhere }
+.trend-preview p { color:var(--muted); font-size:.95rem; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden }
+#trendReader { max-width:52rem; margin:0 auto }
+.reader-back { display:inline-block; margin:0 0 .8rem; font-weight:650; color:var(--pine) }
+#trendArticle { background:white; border:1px solid var(--line); border-radius:18px; padding:clamp(18px,3vw,48px); overflow-wrap:anywhere }
+#trendArticle h1 { font-size:clamp(1.6rem,3vw,2.6rem); line-height:1.28; margin:.75rem 0 1rem }
+#trendArticle h2 { font-size:clamp(1.22rem,2vw,1.55rem); margin:2rem 0 .65rem }
+#trendArticle p { line-height:1.85; margin:.75rem 0; }
+#trendArticle h1+p { color:var(--accent); font-size:1.1rem; }
+#trendArticle a { text-decoration:underline; text-underline-offset:3px; color:var(--pine); }
+#trendArticle .trend-figure { margin:1.25rem 0; max-width:none; }
+#trendArticle .trend-figure img,#trendArticle video { display:block; margin:auto; width:100%; max-height:32rem; object-fit:contain; background:#f3f5ef; border-radius:9px; }
+.research-table { overflow-x:auto; margin:1rem 0; }
+.research-table table { width:100%; border-collapse:collapse; text-align:left; font-size:.94rem; }
+.research-table th,.research-table td { padding:.6rem; border-bottom:1px solid var(--line); }
+.research-table thead th { color:var(--pine); background:#edf2e9; }
+.reader-source { border-top:1px solid var(--line); padding-top:1rem; }
+
+.page-shell[data-view="trends"][data-reading] { grid-template-columns:minmax(0,1fr); grid-template-areas:"core"; }
+.page-shell[data-view="trends"][data-reading] > .site-rail { display:none; }

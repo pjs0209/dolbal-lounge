@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#163e35"><title>돌밭 라운지 · DOLBAT</title>
 <meta name="description" content="건국대학교 로봇 제작 동아리 돌밭(DOLBAT)의 재학생과 졸업생이 질문하고 답하는 커뮤니티입니다.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23163e35'/%3E%3Cpath d='M8 8h11v8H13l-5 4zm8 10h8v7l-4-2h-4z' fill='%23dbf38c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./style.css?v=trendmedia1"><script defer src="./config.js"></script><script defer src="./data.js?v=dolbat-tables1"></script><script defer src="./app.js?v=trendmedia1"></script></head>
+<link rel="stylesheet" href="./style.css?v=trendreader1"><script defer src="./config.js"></script><script defer src="./data.js?v=trendreader1"></script><script defer src="./app.js?v=trendreader1"></script></head>
 <body>
 <header><div class="wrap top"><a class="brand" href="#questions" aria-label="돌밭 라운지 홈"><span class="brand-mark" aria-hidden="true"><i></i><b></b></span>돌밭 라운지</a>
 <nav aria-label="주 메뉴"><a href="#questions" data-nav="questions">질문 게시판</a><a href="#mentors" data-nav="mentors">선배 찾기</a><a href="#projects" data-nav="projects">대회·개발 프로젝트</a><a href="#trends" data-nav="trends">연구·트렌드</a></nav>
@@ -13,6 +13,7 @@
 <div class="art" aria-hidden="true"><div class="orbit"></div><div class="paper qpaper"><div class="holes"></div><strong>Q<span>.</span></strong><div class="paper-lines"></div></div><div class="paper apaper"><div class="holes"></div><strong>A<span>.</span></strong><div class="paper-lines"></div></div><i class="spark">✳</i></div></section>
 <div id="board"></div>
 <section class="trends-page" id="trendsPage" aria-labelledby="trendsTitle" hidden>
+  <div id="trendIndex">
   <div class="project-heading"><h1 id="trendsTitle">연구·트렌드</h1>
     <button type="button" class="solid" id="trendRegister" data-act="registerTrend" hidden>정보 공유하기</button>
   </div>
@@ -20,6 +21,8 @@
   <div id="trendList" class="trends-list"></div>
   <p id="trendStatus" class="hint" role="status">소식을 불러오는 중이에요.</p>
   <button type="button" id="trendMore" class="outline" data-act="moreTrends" hidden>소식 더 보기</button>
+  </div>
+  <div id="trendReader" hidden><a class="reader-back" href="#trends">← 연구·트렌드 목록</a><article id="trendArticle" aria-live="polite"></article></div>
 </section>
 </div>
 <aside class="site-rail social-rail" aria-labelledby="social-title">
@@ -97,3 +100,4 @@
 <footer><div class="wrap"><strong>돌밭 라운지</strong><button id="about">이용 안내</button></div></footer>
 <dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button class="cross" aria-label="닫기" id="close">×</button></div><div id="modal-body"></div></dialog><div id="toast" role="status"></div><noscript>게시판을 보려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
 </body></html>
+

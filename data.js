@@ -260,6 +260,7 @@ const Club = (() => {
     projects:cursor=>publicFeed("dolbat_projects",projectCols,6,cursor),
     registerProject:project=>publishCard("dolbat_projects",project,"이미 등록된 GitHub 저장소예요."),
     trends:cursor=>publicFeed("dolbat_trends",trendCols,10,cursor),
+    trendById:async id=>(await api("/rest/v1/dolbat_trends?select="+trendCols+",article_body&id=eq."+encodeURIComponent(id)+"&limit=1"))[0],
     registerTrend:post=>publishCard("dolbat_trends",post,"소식을 공유하지 못했어요. 다시 시도해 주세요."),
 
     hasSession:()=>!!session,role:()=>role,setRole:r=>{role=r==="grad"?"grad":"visitor";localStorage.setItem("dolbal-demo-role",role);},
@@ -268,3 +269,4 @@ const Club = (() => {
     logout:async()=>{try{if(session)await api("/auth/v1/logout?scope=local",{method:"POST",auth:true});}finally{saveSession(null);}}
   };
 })();
+

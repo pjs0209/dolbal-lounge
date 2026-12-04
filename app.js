@@ -5,7 +5,7 @@ const dataBlank=()=>({profiles:[],questions:[],answers:[],me:null});
 let state=dataBlank(), phase="loading", failure="", status="", topic="", query="", view="", generation=0, detailVersion=0;
 const modal=$("#modal"), board=$("#board");
 const sections=["questions","mentors","projects","trends"];
-const area=()=>sections.includes(location.hash.slice(1))?location.hash.slice(1):"questions";
+const area=()=>location.hash.startsWith("#trends/")?"trends":sections.includes(location.hash.slice(1))?location.hash.slice(1):"questions";
 const labelRole=p=>p?.role||"부원";
 const person=id=>state.profiles.find(p=>p.id===id);
 const nameOf=id=>person(id)?.nickname||"부원";
@@ -103,7 +103,8 @@ function paint(){
   if(trendButton)trendButton.hidden=!mayPost;
   document.querySelectorAll("[data-nav]").forEach(a=>{a.classList.toggle("on",a.dataset.nav===view);if(a.dataset.nav===view)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
   $("#account").textContent=promptText();
-  if(view==="trends"&&changed)loadTrends(true);
+  if(view==="trends")paintTrendRoute();
+  else {lastTrendRoute=null; document.title=siteTitle;}
   if(board.hidden)return;
   const mentors=view==="mentors", enabled=state.me?.approved;
   const head='<div class="board-head"><div class="section-title"><h2>'+(mentors?"선배 찾기":"질문 게시판")+'</h2><span class="count" id="total"></span></div>'+(!mentors&&enabled?button("new",'<span class="ico" aria-hidden="true">＋</span> 질문하기',"solid"):"")+'</div>';
@@ -237,7 +238,8 @@ function projectForm(){
   });
 }
 const trendCategories=["논문·연구","기술 트렌드","개발 도구","기타"];
-let trendCursor=null, trendRequest=null;
+const siteTitle=document.title;
+let trendCursor=null, trendRequest=null, lastTrendRoute=null, readerVersion=0;
 function trendSource(value){
   try{
     const url=new URL(value.trim());
@@ -245,27 +247,86 @@ function trendSource(value){
   }catch{}
   return null;
 }
+function trendBlocks(value){
+  return String(value||"").trim().split(/\r?\n\s*\r?\n/).map(s=>s.trim()).filter(Boolean);
+}
+function trendMedia(block, source){
+  const match=block.match(/^(!?)\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)$/);
+  if(!match)return null;
+  const url=trendSource(match[3]);
+  if(!url)return null;
+  const trusted=url.origin===source?.origin || url.origin==="https://arxiv.org";
+  if(match[1]&&!trusted)return null;
+  const kind=match[1]?"image":(trusted&&url.pathname.endsWith(".mp4")?"video":"link");
+  return {kind,href:esc(url.href),label:esc(match[2])};
+}
+function trendTable(block){
+  const rows=block.split("\n").map(line=>line.trim().split("|").slice(1,-1).map(v=>v.trim()));
+  const [head,separator,...body]=rows;
+  if(!body.length||!head.length||rows.some(row=>row.length!==head.length)||!separator.every(s=>/^-{3,}$/.test(s)))return "";
+  return '<div class="research-table"><table><thead><tr>'+head.map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+
+    body.map(row=>'<tr>'+row.map((v,i)=>i===0?'<th scope="row">'+esc(v)+'</th>':'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+}
 function trendBody(summary, source){
-  return String(summary || "").split(/\r?\n\s*\r?\n/).map(block=>{
-    const media=block.trim().match(/^(!?)\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)$/);
-    if(media){
-      const url=trendSource(media[3]);
-      const label=esc(media[2]);
-      if(url && (!media[1] || url.origin===source?.origin)){
-        const href=esc(url.href);
-        if(!media[1])return '<p><a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a></p>';
-        return '<figure class="trend-figure"><a href="'+href+'" target="_blank" rel="noopener noreferrer"><img src="'+href+'" alt="'+label+'" loading="lazy" referrerpolicy="no-referrer"></a><figcaption>'+label+'</figcaption></figure>';
-      }
+  return trendBlocks(summary).map(block=>{
+    if(block.startsWith("## "))return '<h2>'+esc(block.slice(3))+'</h2>';
+    if(block.startsWith("|")){
+      const table=trendTable(block);
+      if(table)return table;
     }
-    return '<p class="project-description">'+esc(block)+'</p>';
+    const media=trendMedia(block,source);
+    if(!media)return '<p class="project-description">'+esc(block)+'</p>';
+    const {kind,href,label}=media;
+    if(kind==="link")return '<p><a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a></p>';
+    const visual=kind==="video"
+      ? '<video controls playsinline preload="metadata" aria-label="'+label+'" src="'+href+'"></video>'
+      : '<a href="'+href+'" target="_blank" rel="noopener noreferrer"><img src="'+href+'" alt="'+label+'" loading="lazy" referrerpolicy="no-referrer"></a>';
+    const direct=kind==="video"?' <a href="'+href+'" target="_blank" rel="noopener noreferrer">영상 원본 ↗</a>':"";
+    return '<figure class="trend-figure">'+visual+'<figcaption>'+label+direct+'</figcaption></figure>';
   }).join("");
 }
+function trendMeta(post){
+  return '<div class="labelrow"><span class="question-topic">'+esc(post.category)+'</span><time class="meta" datetime="'+esc(post.created_at)+'">'+day(post.created_at)+'</time></div>';
+}
 function trendCard(post){
-  const source=trendSource(post.source_url);
-  return '<article class="competition-card trend-card"><div class="labelrow"><span class="question-topic">'+
-    esc(post.category)+'</span><time class="meta" datetime="'+esc(post.created_at)+'">'+day(post.created_at)+'</time></div>'+
-    '<h2>'+esc(post.title)+'</h2>'+trendBody(post.summary,source)+
-    (source?'<a href="'+esc(source.href)+'" target="_blank" rel="noopener noreferrer">원문 보기 · '+esc(source.hostname)+'</a>':"")+'</article>';
+  const blocks=trendBlocks(post.summary), source=trendSource(post.source_url);
+  const cover=blocks.map(b=>trendMedia(b,source)).find(m=>m?.kind==="image");
+  const intro=blocks.find(b=>!trendMedia(b,source)&&!b.startsWith("## ")&&!b.startsWith("|"))||"";
+  return '<a class="trend-preview" href="#trends/'+encodeURIComponent(post.id)+'">'+
+    (cover?'<img class="trend-cover" alt="" loading="lazy" referrerpolicy="no-referrer" src="'+cover.href+'">':"")+
+    '<div class="trend-preview-copy">'+trendMeta(post)+'<h2>'+esc(post.title)+'</h2><p>'+esc(intro)+'</p></div></a>';
+}
+function paintTrendRoute(){
+  const route=location.hash;
+  if(route===lastTrendRoute)return;
+  const version=++readerVersion, detail=route.startsWith("#trends/");
+  lastTrendRoute=route;
+  $(".page-shell").toggleAttribute("data-reading",detail);
+  $("#trendIndex").hidden=detail;
+  $("#trendReader").hidden=!detail;
+  $("#trendsPage").setAttribute("aria-label","연구·트렌드");
+  $("#trendsPage").removeAttribute("aria-labelledby");
+  document.title=siteTitle;
+  if(!detail){if(!$("#trendList").childElementCount)loadTrends(true);return;}
+  readTrend(route.slice(8),version);
+}
+async function readTrend(id,version){
+  const panel=$("#trendArticle");
+  panel.innerHTML='<p class="hint">글을 불러오는 중이에요.</p>';
+  try{
+    const valid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+    const post=valid&&!Club.demo?await Club.trendById(id):null;
+    if(version!==readerVersion||location.hash!=="#trends/"+id)return;
+    if(!post){panel.innerHTML='<p class="hint">이 주소에서 글을 찾을 수 없어요.</p>';return;}
+    const source=trendSource(post.source_url);
+    document.title=post.title+" · 돌밭 라운지";
+    panel.innerHTML=trendMeta(post)+'<h1 tabindex="-1">'+esc(post.title)+'</h1>'+
+      trendBody(post.summary,source)+trendBody(post.article_body,source)+
+      (source?'<p class="reader-source"><a href="'+esc(source.href)+'" target="_blank" rel="noopener noreferrer">연구팀 원문 · '+esc(source.hostname)+' ↗</a></p>':"");
+    panel.querySelector("h1").focus({preventScroll:true});
+  }catch{
+    if(version===readerVersion&&location.hash==="#trends/"+id)panel.innerHTML='<p class="hint">글을 불러오지 못했어요.</p>'+button("retryTrend","다시 불러오기");
+  }
 }
 async function loadTrends(reset=false){
   const list=$("#trendList"), message=$("#trendStatus"), more=$("#trendMore");
@@ -309,13 +370,14 @@ function trendForm(){
     '<label>분류<select name="category" required><option value="">분류 선택</option>'+picks(trendCategories)+'</select></label>'+
     '<label>원문 링크<input type="url" name="source" maxlength="2048" placeholder="https://…" required></label>'+
     '<label>소개<textarea name="summary" maxlength="1500" required placeholder="무엇이 새롭고 왜 읽어볼 만한지 적어 주세요."></textarea></label>'+
+    '<label>상세 본문 (선택)<textarea name="article_body" maxlength="12000" placeholder="소개에 덧붙일 내용을 적어 주세요."></textarea></label>'+
     errSlot+'<button type="submit" class="solid">공유</button></form>');
   formRun($("#trendForm"),async f=>{
     const title=f.get("title").trim(), summary=f.get("summary").trim(), category=f.get("category");
     const source=trendSource(f.get("source"));
     if(!title||!summary||!trendCategories.includes(category))throw Error("제목, 분류, 소개를 확인해 주세요.");
     if(!source)throw Error("https://로 시작하는 원문 링크를 입력해 주세요.");
-    await Club.registerTrend({id,title,summary,category,source_url:source.href});
+    await Club.registerTrend({id,title,summary,category,article_body:f.get("article_body").trim()||null,source_url:source.href});
     close();
     await loadTrends(true);
     toast("연구·트렌드에 소식을 공유했어요.");
@@ -483,6 +545,7 @@ async function read(id){
 }
 function profile(id){const p=person(id);if(!p?.listed||!state.me?.approved)return;popup(p.nickname+' 선배','<div class="labelrow"><span class="meta">'+esc([p.department,"졸업생"].filter(Boolean).join(" · "))+'</span></div>'+employmentSummary(p)+'<p class="article">'+esc(p.bio||"질문을 기다리고 있어요.")+'</p>'+button("new","이 선배에게 질문하기","solid",p.id));}
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,id=b.dataset.id;try{switch(act){
+  case "retryTrend":lastTrendRoute=null;paintTrendRoute();break;
   case "registerTrend":trendForm();break;
   case "moreTrends":await loadTrends(!$("#trendList").childElementCount);break;
   case "registerProject":projectForm();break;
@@ -505,3 +568,4 @@ board.addEventListener("change",e=>{
 $("#about").onclick=()=>popup("이용 안내",'<p class="article">돌밭(DOLBAT)은 건국대학교 공과대학에서 로봇을 만드는 학술 동아리예요. 이곳에서는 기계공학과와 전자전기공학과 재학생·졸업생에게 제작 경험이나 진로에 대해 물어볼 수 있어요.</p><p class="article">동문 근황과 대회·수상 소식은 <a href="https://cafe.naver.com/dolbat1998" target="_blank" rel="noopener noreferrer">네이버 카페</a>에서, 동아리 활동 사진은 <a href="https://www.instagram.com/dolbat_ku/" target="_blank" rel="noopener noreferrer">인스타그램 @dolbat_ku</a>에서 볼 수 있어요.</p><p class="hint">선배를 지정한 질문도 승인된 부원 모두가 볼 수 있어요. 인물 사진이나 동아리 밖의 자료는 공유할 수 있는지 먼저 확인해 주세요.</p>'+(Club.demo?note:""));
 $("#account").onclick=account;window.addEventListener("hashchange",()=>{paint();window.scrollTo(0,0);});window.addEventListener("focus",()=>{if(!modal.open&&phase==="ok"&&!Club.demo)refresh();});
 paint();refresh();loadProjects();
+
