@@ -245,11 +245,26 @@ function trendSource(value){
   }catch{}
   return null;
 }
+function trendBody(summary, source){
+  return String(summary || "").split(/\r?\n\s*\r?\n/).map(block=>{
+    const media=block.trim().match(/^(!?)\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)$/);
+    if(media){
+      const url=trendSource(media[3]);
+      const label=esc(media[2]);
+      if(url && (!media[1] || url.origin===source?.origin)){
+        const href=esc(url.href);
+        if(!media[1])return '<p><a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a></p>';
+        return '<figure class="trend-figure"><a href="'+href+'" target="_blank" rel="noopener noreferrer"><img src="'+href+'" alt="'+label+'" loading="lazy" referrerpolicy="no-referrer"></a><figcaption>'+label+'</figcaption></figure>';
+      }
+    }
+    return '<p class="project-description">'+esc(block)+'</p>';
+  }).join("");
+}
 function trendCard(post){
   const source=trendSource(post.source_url);
   return '<article class="competition-card trend-card"><div class="labelrow"><span class="question-topic">'+
     esc(post.category)+'</span><time class="meta" datetime="'+esc(post.created_at)+'">'+day(post.created_at)+'</time></div>'+
-    '<h2>'+esc(post.title)+'</h2><p class="project-description">'+esc(post.summary)+'</p>'+
+    '<h2>'+esc(post.title)+'</h2>'+trendBody(post.summary,source)+
     (source?'<a href="'+esc(source.href)+'" target="_blank" rel="noopener noreferrer">원문 보기 · '+esc(source.hostname)+'</a>':"")+'</article>';
 }
 async function loadTrends(reset=false){

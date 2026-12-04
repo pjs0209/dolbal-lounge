@@ -123,3 +123,8 @@
   .top nav { flex-wrap: wrap; gap: 0 clamp(.5rem, 2vw, 1rem); }
   .top nav a { font-size: .82rem; }
 }
+
+.trend-card .project-description { max-width: 76ch; line-height: 1.8; margin: .85em 0; }
+.trend-figure { margin: 1rem 0; max-width: 44rem; }
+.trend-figure img { display: block; width: auto; max-width: 100%; max-height: 26rem; height: auto; border-radius: .5rem; }
+.trend-figure figcaption { margin-top: .4rem; color: var(--muted); font-size: .85rem; }
