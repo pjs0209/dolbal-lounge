@@ -7,6 +7,8 @@ const modal=$("#modal"), board=$("#board");
 const sections=["questions","mentors","projects","trends"];
 const area=()=>location.hash.startsWith("#trends/")?"trends":sections.includes(location.hash.slice(1))?location.hash.slice(1):"questions";
 const labelRole=p=>p?.role||"부원";
+const directoryMember=p=>Boolean(p?.approved&&p.listed);
+const directoryLabel=p=>[p.nickname,p.directory_name!==p.nickname?p.directory_name:""].filter(Boolean).join(" · ");
 const person=id=>state.profiles.find(p=>p.id===id);
 const nameOf=id=>person(id)?.nickname||"부원";
 const day=s=>new Intl.DateTimeFormat("ko-KR",{year:"numeric",month:"short",day:"numeric",timeZone:"Asia/Seoul"}).format(new Date(s));
@@ -107,20 +109,20 @@ function paint(){
   else {lastTrendRoute=null; document.title=siteTitle;}
   if(board.hidden)return;
   const mentors=view==="mentors", enabled=state.me?.approved;
-  const head='<div class="board-head"><div class="section-title"><h2>'+(mentors?"선배 찾기":"질문 게시판")+'</h2><span class="count" id="total"></span></div>'+(!mentors&&enabled?button("new",'<span class="ico" aria-hidden="true">＋</span> 질문하기',"solid"):"")+'</div>';
+  const head='<div class="board-head"><div class="section-title"><h2>'+(mentors?"부원 찾기":"질문 게시판")+'</h2><span class="count" id="total"></span></div>'+(!mentors&&enabled?button("new",'<span class="ico" aria-hidden="true">＋</span> 질문하기',"solid"):"")+'</div>';
   let main;
   if(phase==="loading")main='<div class="busyline">불러오는 중…</div>';
   else if(phase==="error")main='<div class="empty"><strong>게시판을 불러오지 못했어요.</strong>'+esc(failure)+'<div>'+button("retry","다시 불러오기")+(Club.hasSession()?button("logout","로그아웃"):"")+'</div></div>';
-  else if(!enabled)main='<div class="empty"><strong>'+(state.me?"부원 확인을 기다리고 있어요.":"돌밭 부원 전용 공간이에요.")+'</strong><p>'+(state.me?"승인이 끝나면 질문·답변과 선배 명단을 볼 수 있어요.":"졸업생과 재학생 모두 가입 후 참여할 수 있어요.")+'</p>'+button("account",state.me?"가입 상태 보기":"참여하기","solid")+'</div>';
+  else if(!enabled)main='<div class="empty"><strong>'+(state.me?"부원 확인을 기다리고 있어요.":"돌밭 부원 전용 공간이에요.")+'</strong><p>'+(state.me?"승인이 끝나면 질문·답변과 부원 명단을 볼 수 있어요.":"졸업생과 재학생 모두 가입 후 참여할 수 있어요.")+'</p>'+button("account",state.me?"가입 상태 보기":"참여하기","solid")+'</div>';
   else {
-    const searchBox='<label class="search"><input type="search" id="search" autocomplete="off" aria-label="검색" placeholder="'+(mentors?"닉네임, 전공, 회사, 업종, 소개 검색":"질문 제목, 주제, 본문, 답변 검색")+'" value="'+esc(query)+'"></label>';
+    const searchBox='<label class="search"><input type="search" id="search" autocomplete="off" aria-label="검색" placeholder="'+(mentors?"본명, 닉네임, 전공, 재학·졸업, 회사 검색":"질문, 답변, 작성자 이름 검색")+'" value="'+esc(query)+'"></label>';
     const answerStatusFilter='<div class="mobile-filter-wrap"><select aria-label="답변 상태" class="mobile-filter" id="mfilter">'+picks(["전체 질문","답변 기다리는 중","답변 있음"],status||"전체 질문")+'</select></div>';
     const topicFilter='<select class="topic-filter" id="topicFilter" aria-label="질문 주제">'+
       '<option value="">전체 주제</option>'+picks([...questionTopics,"미분류"],topic)+'</select>';
     main='<div class="toolbar">'+searchBox+(mentors?"":'<div class="question-filters">'+topicFilter+answerStatusFilter+'</div>')+'</div><div id="results"></div>';
   }
   const stats=!mentors&&enabled?'<section class="sidecard statuscard"><h3>답변 상태</h3><div class="sidelist" id="slist"></div></section>':"";
-  const aside='<aside>'+stats+'<section class="sidecard moss"><h3>'+(mentors?"선배에게 물어보세요":"어떤 선배에게 물어볼까요?")+'</h3><p>'+(mentors?"프로필에서 질문을 남기면 다른 부원도 답변을 함께 읽을 수 있어요.":"선배들의 소개를 읽고 궁금한 점을 물어보세요.")+'</p>'+(mentors?button("questions","질문 게시판 보기","linkbtn"):button("mentors","선배 목록 보기","linkbtn"))+'</section>'+(Club.demo?'<p class="notice">체험 모드 · 예시 데이터<br>작성한 내용은 이 브라우저에만 저장돼요.</p>':"")+'</aside>';
+  const aside='<aside>'+stats+'<section class="sidecard moss"><h3>'+(mentors?"부원에게 물어보세요":"어떤 부원에게 물어볼까요?")+'</h3><p>'+(mentors?"내 정보 수정에서 프로필 표시를 켜면 다른 부원이 나를 찾아 질문할 수 있어요.":"재학생과 졸업생의 소개를 읽고 궁금한 점을 물어보세요.")+'</p>'+(mentors?button("questions","질문 게시판 보기","linkbtn"):button("mentors","부원 목록 보기","linkbtn"))+'</section>'+(Club.demo?'<p class="notice">체험 모드 · 예시 데이터<br>작성한 내용은 이 브라우저에만 저장돼요.</p>':"")+'</aside>';
   board.innerHTML=head+'<div class="layout"><section class="panel">'+main+'</section>'+aside+'</div>';
   if(enabled&&phase==="ok") results();
 }
@@ -129,12 +131,12 @@ function results(){
   const words=norm(query).split(/\s+/).filter(Boolean);
   const match=s=>words.every(w=>norm(s).includes(w));
   if(view==="mentors"){
-    const list=state.profiles.filter(p=>p.role==="졸업생"&&p.listed&&match([p.nickname,p.department,p.employment?.company,p.employment?.industry,p.bio].join(" ")));
-    $("#total").textContent=list.length+"명";root.innerHTML=list.length?'<div class="mentor-grid">'+list.map(p=>'<button class="mentor" data-act="profile" data-id="'+esc(p.id)+'"><div class="personline"><span class="avatar">'+esc(p.nickname[0])+'</span><div><h3>'+esc(p.nickname)+'</h3><span class="meta">'+esc(p.department||'')+'</span></div></div>'+employmentSummary(p)+'<p>'+esc(p.bio||"질문을 기다리고 있어요.")+'</p></button>').join("")+'</div>':emptyResults();return;
+    const list=state.profiles.filter(p=>directoryMember(p)&&match([p.nickname,p.directory_name,p.role,p.department,p.employment?.company,p.employment?.industry,p.bio].join(" ")));
+    $("#total").textContent=list.length+"명";root.innerHTML=list.length?'<div class="mentor-grid">'+list.map(p=>'<button class="mentor" data-act="profile" data-id="'+esc(p.id)+'"><div class="personline"><span class="avatar">'+esc(p.nickname[0])+'</span><div><h3>'+esc(directoryLabel(p))+'</h3><span class="meta">'+esc([p.role,p.department].filter(Boolean).join(' · '))+'</span></div></div>'+employmentSummary(p)+'<p>'+esc(p.bio||"질문을 기다리고 있어요.")+'</p></button>').join("")+'</div>':emptyResults();return;
   }
   const grouped=new Map();for(const a of state.answers){if(!grouped.has(a.question_id))grouped.set(a.question_id,[]);grouped.get(a.question_id).push(a);}
   const base=state.questions.filter(q=>
-    (!topic||questionTopic(q)===topic)&&match([q.title,questionTopic(q),q.body,...(grouped.get(q.id)||[]).map(a=>a.body)].join(" "))
+    (!topic||questionTopic(q)===topic)&&match([q.title,questionTopic(q),q.body,q.author_name,...(grouped.get(q.id)||[]).map(a=>[a.author_name,a.body].join(" "))].join(" "))
   );
   const answered=base.filter(q=>grouped.has(q.id)).length;
   const opts=[["전체 질문",base.length],["답변 기다리는 중",base.length-answered],["답변 있음",answered]];
@@ -399,9 +401,10 @@ function workFields(profile={}, signup=false){
     '<label id="industryManual">업종 직접 입력<input type="text" name="industry" maxlength="160" placeholder="'+industryHint+'" value="'+esc(job.industry)+'"></label>'+
     '<small>승인된 졸업생이 적은 업종명은 가입할 때 선택지로 제공돼요.</small>';
 }
-function visibilityField(listed=false){
-  return '<label class="tick"><input type="checkbox" name="listed"'+(listed?' checked':'')+'> 선배 찾기에 내 프로필 표시</label>'+
-    '<small>표시하면 승인된 부원이 내 회사와 업종을 볼 수 있어요.</small>';
+function visibilityField(me){
+  return '<label class="tick"><input type="checkbox" name="listed"'+(me.listed?' checked':'')+'> 부원 찾기에 내 프로필 표시 · 지정 질문 받기</label>'+
+    '<small>승인된 부원이 닉네임과 소개를 볼 수 있어요. 졸업생은 회사와 업종도 표시돼요.</small>'+
+    '<label class="tick"><input type="checkbox" name="name_searchable"'+(me.name_searchable?' checked':'')+'> 부원 찾기에서 내 본명 표시 및 검색 허용</label>';
 }
 async function wireIndustry(onChange=()=>{}){
   const choice=$("#industryChoice"), manual=$("#industryManual");
@@ -418,7 +421,7 @@ async function wireIndustry(onChange=()=>{}){
   }catch{ /* Direct entry remains available when suggestions cannot load. */ }
 }
 function workValues(form){
-  return {company:form.get("company").trim(),industry:(form.get("industry_choice")||form.get("industry")).trim(),listed:form.has("listed")};
+  return {company:form.get("company").trim(),industry:(form.get("industry_choice")||form.get("industry")).trim()};
 }
 async function editProfile(){
   if(!state.me)return;
@@ -484,12 +487,12 @@ function profileForm(profile){
   const note=editing?"":"<p class='dim'>운영진이 부원 여부를 확인한 뒤 게시판이 열려요.</p>";
   const bio='<label>한 줄 소개<input name="bio" maxlength="160" value="'+esc(me.bio)+'"></label>';
   popup(editing?"내 정보 수정":"돌밭 부원 가입 신청",'<form class="form" id="memberForm">'+note+
-    '<label>부원 확인용 이름<input name="member_name" maxlength="32" required value="'+esc(me.member_name)+'"><small>본인과 운영진에게만 표시됩니다.</small></label>'+
+    '<label>부원 확인용 이름<input name="member_name" maxlength="32" required value="'+esc(me.member_name)+'"><small>본명 검색을 허용하면 승인된 부원에게도 표시됩니다.</small></label>'+
     '<label>게시판 닉네임<input name="nickname" maxlength="20" required value="'+esc(me.nickname)+'"></label>'+
     '<label>구분<select name="role">'+picks(["재학생","졸업생"],me.role)+'</select></label>'+
     '<label>전공<input name="department" required placeholder="예: 기계공학과" value="'+esc(me.department)+'"></label>'+
-    (editing?bio:"")+'<div id="mentorOpt" class="work-fields" hidden>'+workFields(me,!editing)+(editing?"":bio)+visibilityField(me.listed)+'</div>'+
-    (me.role==="졸업생"?'<small id="studentChange" hidden>재학생으로 저장하면 근무 정보가 삭제되고 선배 목록에서 내려갑니다.</small>':"")+
+    bio+'<div id="mentorOpt" class="work-fields" hidden>'+workFields(me,!editing)+'</div>'+visibilityField(me)+
+    (me.role==="졸업생"?'<small id="studentChange" hidden>재학생으로 저장하면 근무 정보가 삭제됩니다.</small>':"")+
     errSlot+'<button type="submit" class="solid">'+(editing?"변경사항 저장":"가입 신청")+'</button></form>'+
     (editing?button("account","취소","switch"):button("logout","로그아웃","switch")));
   const form=$("#memberForm");
@@ -500,17 +503,20 @@ function profileForm(profile){
     form.elements.company.required=graduate&&!editing;
     form.elements.industry.required=graduate&&!editing&&!form.elements.industry_choice.value;
   }
+  function syncDirectory(){form.elements.name_searchable.disabled=!form.elements.listed.checked;}
+  form.elements.listed.onchange=syncDirectory;
+  syncDirectory();
   form.elements.role.onchange=syncWorkRequirements;
   wireIndustry(syncWorkRequirements);
   syncWorkRequirements();
   formRun(form,async f=>{
     const role=f.get("role"), graduate=role==="졸업생";
-    const work=graduate?workValues(f):{company:"",industry:"",listed:false};
+    const work=graduate?workValues(f):{company:"",industry:""};
     if(!editing&&graduate&&(!work.company||!work.industry))throw Error("근무 회사와 업종을 입력해 주세요.");
     const nickname=f.get("nickname").trim(), member_name=f.get("member_name").trim();
     if(!nickname||!member_name)throw Error("이름과 닉네임을 입력해 주세요.");
     const values={nickname,member_name,role,department:readMajor(f.get("department")),
-      bio:(editing||graduate)?f.get("bio").trim():"",...work};
+      bio:f.get("bio").trim(),listed:f.has("listed"),name_searchable:f.has("listed")&&f.has("name_searchable"),...work};
     if(editing)await Club.updateProfile(values);
     else await Club.join(values);
     await refresh();
@@ -521,15 +527,19 @@ function profileForm(profile){
 }
 function compose(target=""){
   if(!state.me?.approved)return account();
-  const p=person(target), id=crypto.randomUUID();
+  const id=crypto.randomUUID();
+  const recipients=state.profiles.filter(directoryMember);
+  const targetField='<label>질문 대상<select name="target"><option value="">전체 부원</option>'+
+    recipients.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===target?' selected':'')+'>'+esc([directoryLabel(p),p.role,p.department].filter(Boolean).join(' · '))+'</option>').join("")+
+    '</select></label><small>대상을 지정해도 승인된 부원 모두가 읽고 답할 수 있어요.</small>';
   const topicField='<label>질문 주제<select name="field" required><option value="">주제 선택</option>'+picks(questionTopics)+'</select></label>';
-  popup("질문하기",'<form class="form" id="ask">'+authorFields()+(p?'<p class="hint">'+esc(p.nickname)+' 선배에게 묻는 질문이에요. 승인된 부원 모두 읽고 답할 수 있어요.</p>':"")+topicField+'<label>제목<input name="title" maxlength="120" minlength="2" placeholder="어떤 점이 궁금한가요?" required></label><div class="related" id="related"></div><label>질문 내용<textarea name="body" maxlength="5000" required placeholder="상황과 이미 시도해 본 내용을 알려 주세요."></textarea></label>'+fileInput+errSlot+'<button class="solid" type="submit">질문 등록</button></form>');
+  popup("질문하기",'<form class="form" id="ask">'+authorFields()+targetField+topicField+'<label>제목<input name="title" maxlength="120" minlength="2" placeholder="어떤 점이 궁금한가요?" required></label><div class="related" id="related"></div><label>질문 내용<textarea name="body" maxlength="5000" required placeholder="상황과 이미 시도해 본 내용을 알려 주세요."></textarea></label>'+fileInput+errSlot+'<button class="solid" type="submit">질문 등록</button></form>');
   const form=$("#ask");form.elements.title.oninput=e=>{const terms=norm(e.target.value).split(/\s+/).filter(x=>x.length>1);const hits=terms.length?state.questions.map(q=>[q,terms.filter(t=>norm(q.title+" "+q.body).includes(t)).length]).filter(([,score])=>score).sort((a,b)=>b[1]-a[1]).slice(0,3):[];$("#related").innerHTML=hits.length?"비슷한 질문"+hits.map(([q])=>'<details><summary>'+esc(q.title)+'</summary><p class="meta">'+esc(byline(q))+'</p><p>'+esc(q.body)+'</p>'+state.answers.filter(a=>a.question_id===q.id).map(a=>'<p><b>답변</b> '+esc(byline(a))+'</p><p>'+esc(a.body)+'</p>').join("")+'</details>').join(""):"";};
   formRun(form,async f=>{const title=f.get("title").trim(),body=f.get("body").trim();if(title.length<2||!body)throw Error("제목과 질문 내용을 입력해 주세요.");
     const field=f.get("field");
     if(!questionTopics.includes(field))throw Error("질문 주제를 선택해 주세요.");
     const file=selectedAttachment(f);
-    await Club.put("questions",{id,field,author:state.me.id,...authorDetails(f),target:target||null,title,body,photo:await toPhoto(file),created_at:new Date().toISOString()},file);
+    await Club.put("questions",{id,field,author:state.me.id,...authorDetails(f),target:f.get("target")||null,title,body,photo:await toPhoto(file),created_at:new Date().toISOString()},file);
     query="";status="";topic="";if(area()!=="questions")location.hash="questions";await refresh();if(phase==="error")throw Error("저장 후 게시판을 다시 불러오지 못했어요. 화면을 새로고침해 주세요.");await read(id);});
 }
 async function read(id){
@@ -539,11 +549,11 @@ async function read(id){
     a.sort((x,y)=>x.created_at.localeCompare(y.created_at));
     const replyHTML=a.map(r=>'<article class="reply"><div class="meta"><strong>'+esc(byline(r))+'</strong><span>'+esc(labelRole(person(r.author)))+'</span><span>·</span>'+day(r.created_at)+'</div><p class="article">'+esc(r.body)+'</p>'+attachmentTag(r)+'</article>').join("");
     const deleteButton=q.author===state.me?.id?button("confirmDelete","질문 삭제","outline danger",q.id):"";
-    popup(q.title,'<div class="labelrow">'+topicBadge(q)+'<span class="meta">'+esc(byline(q))+' · '+day(q.created_at)+'</span></div>'+(q.target?'<p class="notice">'+esc(nameOf(q.target))+' 선배에게 보낸 질문</p>':"")+'<p class="article">'+esc(q.body)+'</p>'+attachmentTag(q)+deleteButton+'<section class="replies"><h3>답변 '+a.length+'</h3>'+(replyHTML||'<p class="dim">첫 답변을 기다리고 있어요.</p>')+'</section><form class="form detail-form" id="reply">'+authorFields()+'<label>답변 남기기<textarea maxlength="5000" name="body" required placeholder="후배에게 도움이 될 경험을 들려주세요."></textarea></label>'+fileInput+errSlot+'<button type="submit" class="solid">답변 등록</button></form>');
+    popup(q.title,'<div class="labelrow">'+topicBadge(q)+'<span class="meta">'+esc(byline(q))+' · '+day(q.created_at)+'</span></div>'+(q.target?'<p class="notice">'+esc(nameOf(q.target))+' 님에게 보낸 질문</p>':"")+'<p class="article">'+esc(q.body)+'</p>'+attachmentTag(q)+deleteButton+'<section class="replies"><h3>답변 '+a.length+'</h3>'+(replyHTML||'<p class="dim">첫 답변을 기다리고 있어요.</p>')+'</section><form class="form detail-form" id="reply">'+authorFields()+'<label>답변 남기기<textarea maxlength="5000" name="body" required placeholder="질문한 부원에게 도움이 될 경험을 들려주세요."></textarea></label>'+fileInput+errSlot+'<button type="submit" class="solid">답변 등록</button></form>');
     const aid=crypto.randomUUID();formRun($("#reply"),async f=>{const body=f.get("body").trim();if(!body)throw Error("답변 내용을 입력해 주세요.");const file=selectedAttachment(f);await Club.put("answers",{id:aid,question_id:id,author:state.me.id,...authorDetails(f),body,photo:await toPhoto(file),created_at:new Date().toISOString()},file);await refresh();if(phase==="error")throw Error("저장 후 목록을 다시 불러오지 못했어요.");await read(id);});
   }catch(e){if(modal.open&&version===detailVersion)popup("질문 보기",'<p class="error">'+esc(e.message)+'</p>');}
 }
-function profile(id){const p=person(id);if(!p?.listed||!state.me?.approved)return;popup(p.nickname+' 선배','<div class="labelrow"><span class="meta">'+esc([p.department,"졸업생"].filter(Boolean).join(" · "))+'</span></div>'+employmentSummary(p)+'<p class="article">'+esc(p.bio||"질문을 기다리고 있어요.")+'</p>'+button("new","이 선배에게 질문하기","solid",p.id));}
+function profile(id){const p=person(id);if(!directoryMember(p)||!state.me?.approved)return;popup(directoryLabel(p),'<div class="labelrow"><span class="meta">'+esc([p.department,p.role].filter(Boolean).join(" · "))+'</span></div>'+employmentSummary(p)+'<p class="article">'+esc(p.bio||"질문을 기다리고 있어요.")+'</p>'+button("new","이 부원에게 질문하기","solid",p.id));}
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b)return;const act=b.dataset.act,id=b.dataset.id;try{switch(act){
   case "retryTrend":lastTrendRoute=null;paintTrendRoute();break;
   case "registerTrend":trendForm();break;
@@ -565,7 +575,7 @@ board.addEventListener("change",e=>{
   if(e.target.id==="mfilter"){status=e.target.value;results();}
   if(e.target.id==="topicFilter"){topic=e.target.value;results();}
 });
-$("#about").onclick=()=>popup("이용 안내",'<p class="article">돌밭(DOLBAT)은 건국대학교 공과대학에서 로봇을 만드는 학술 동아리예요. 이곳에서는 기계공학과와 전자전기공학과 재학생·졸업생에게 제작 경험이나 진로에 대해 물어볼 수 있어요.</p><p class="article">동문 근황과 대회·수상 소식은 <a href="https://cafe.naver.com/dolbat1998" target="_blank" rel="noopener noreferrer">네이버 카페</a>에서, 동아리 활동 사진은 <a href="https://www.instagram.com/dolbat_ku/" target="_blank" rel="noopener noreferrer">인스타그램 @dolbat_ku</a>에서 볼 수 있어요.</p><p class="hint">선배를 지정한 질문도 승인된 부원 모두가 볼 수 있어요. 인물 사진이나 동아리 밖의 자료는 공유할 수 있는지 먼저 확인해 주세요.</p>'+(Club.demo?note:""));
+$("#about").onclick=()=>popup("이용 안내",'<p class="article">돌밭(DOLBAT)은 건국대학교 공과대학에서 로봇을 만드는 학술 동아리예요. 이곳에서는 기계공학과와 전자전기공학과 재학생·졸업생에게 제작 경험이나 진로에 대해 물어볼 수 있어요.</p><p class="article">동문 근황과 대회·수상 소식은 <a href="https://cafe.naver.com/dolbat1998" target="_blank" rel="noopener noreferrer">네이버 카페</a>에서, 동아리 활동 사진은 <a href="https://www.instagram.com/dolbat_ku/" target="_blank" rel="noopener noreferrer">인스타그램 @dolbat_ku</a>에서 볼 수 있어요.</p><p class="hint">부원을 지정한 질문도 승인된 부원 모두가 볼 수 있어요. 인물 사진이나 동아리 밖의 자료는 공유할 수 있는지 먼저 확인해 주세요.</p>'+(Club.demo?note:""));
 $("#account").onclick=account;window.addEventListener("hashchange",()=>{paint();window.scrollTo(0,0);});window.addEventListener("focus",()=>{if(!modal.open&&phase==="ok"&&!Club.demo)refresh();});
 paint();refresh();loadProjects();
 
