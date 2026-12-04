@@ -68,7 +68,7 @@ const Club = (() => {
     }
     saveSession(result);
   }
-  const profileCols="id,nickname,role,department,bio,listed,approved,name_searchable,directory_name,employment:dolbat_employment(company,industry)";
+  const profileCols="id,nickname,role,department,bio,listed,approved,employment:dolbat_employment(company,industry)";
   const table=(name,query="",opts={})=>api("/rest/v1/dolbat_"+name+(query?"?"+query:""),{auth:true,...opts});
   async function all(name,select,order){
     const rows=[];let cursor="";
@@ -125,10 +125,6 @@ const Club = (() => {
         if(patch)Object.assign(profiles.find(p=>p.id===id),patch);
       }catch{}
     }
-  }
-  for(const p of profiles){
-    if(p.name_searchable===undefined)p.name_searchable=p.id==="student1";
-    Object.defineProperty(p,"directory_name",{get(){return p.approved&&p.listed&&p.name_searchable?(p.member_name??p.name):null;}});
   }
   const sample={profiles,questions:sampleQuestions,answers:sampleReplies};
   let role="visitor";
@@ -230,7 +226,7 @@ const Club = (() => {
     return rpc("own_member_name",{});
   }
   const profileParams=p=>({p_nickname:p.nickname,p_member_name:p.member_name,p_role:p.role,
-    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_name_searchable:p.name_searchable,p_company:p.company,p_industry:p.industry});
+    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_company:p.company,p_industry:p.industry});
   async function updateProfile(p){
     if(!demo)return rpc("update_profile",profileParams(p));
     const {company,industry,...fields}=p;
