@@ -13,7 +13,7 @@ create table public.dolbat_profiles (
   bio text not null default '' check (length(bio)<=160),
   listed boolean not null default false,
   approved boolean not null default false,
-  name_searchable boolean not null default false,
+  name_searchable boolean not null default false constraint dolbat_no_name_search check (not name_searchable),
   directory_name text generated always as (case when approved and listed and name_searchable then member_name end) stored
 );
 create function dolbal_internal.member_ok() returns boolean
@@ -130,7 +130,7 @@ with check (profile_id = (select auth.uid()) and exists (
   select 1 from public.dolbat_profiles p where p.id = profile_id and p.role = '졸업생'
 ));
 
-grant select (name_searchable,directory_name), insert (name_searchable), update (name_searchable) on public.dolbat_profiles to authenticated;
+grant select (name_searchable,directory_name) on public.dolbat_profiles to authenticated;
 grant update (listed) on public.dolbat_profiles to authenticated;
 create policy dolbal_grad_visibility on public.dolbat_profiles for update to authenticated
 using (id = (select auth.uid()) and role = '졸업생')
@@ -157,8 +157,8 @@ begin
   ) then
     raise exception 'Company and industry are required for graduate registration' using errcode = '23514';
   end if;
-  insert into public.dolbat_profiles(id,nickname,member_name,role,department,bio,listed,name_searchable)
-  values (auth.uid(),p_nickname,p_member_name,p_role,p_department,p_bio,coalesce(p_listed,false),coalesce(p_name_searchable,false));
+  insert into public.dolbat_profiles(id,nickname,member_name,role,department,bio,listed)
+  values (auth.uid(),p_nickname,p_member_name,p_role,p_department,p_bio,coalesce(p_listed,false));
   if p_role = '졸업생' then
     perform public.dolbal_save_employment(p_company,p_industry,p_listed);
   end if;
@@ -366,8 +366,7 @@ begin
   update public.dolbat_profiles
     set nickname = btrim(p_nickname), member_name = btrim(p_member_name), role = p_role,
         department = btrim(p_department), bio = btrim(coalesce(p_bio, '')),
-        listed = coalesce(p_listed, false),
-        name_searchable = coalesce(p_name_searchable, name_searchable)
+        listed = coalesce(p_listed, false)
     where id = member_id;
   if not found then raise exception 'Profile required' using errcode = '42501'; end if;
   if p_role = '졸업생' then
