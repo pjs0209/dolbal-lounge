@@ -483,7 +483,7 @@ function login(isNew=false){
   });
 }
 function profileForm(profile){
-  const editing=Boolean(profile), me=profile||{};
+  const editing=Boolean(profile), me=profile||{listed:true,name_searchable:true};
   const note=editing?"":"<p class='dim'>운영진이 부원 여부를 확인한 뒤 게시판이 열려요.</p>";
   const bio='<label>한 줄 소개<input name="bio" maxlength="160" value="'+esc(me.bio)+'"></label>';
   popup(editing?"내 정보 수정":"돌밭 부원 가입 신청",'<form class="form" id="memberForm">'+note+
