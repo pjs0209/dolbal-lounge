@@ -68,7 +68,7 @@ const Club = (() => {
     }
     saveSession(result);
   }
-  const profileCols="id,nickname,role,department,bio,listed,approved,employment:dolbat_employment(company,industry)";
+  const profileCols="id,nickname,role,department,bio,listed,approved,name_searchable,directory_name,employment:dolbat_employment(company,industry)";
   const table=(name,query="",opts={})=>api("/rest/v1/dolbat_"+name+(query?"?"+query:""),{auth:true,...opts});
   async function all(name,select,order){
     const rows=[];let cursor="";
@@ -81,7 +81,7 @@ const Club = (() => {
   const profiles=[
     ["visitor","새싹부원","재학생","기계공학과","김하늘","24","",false],
     ["grad","모터선배","졸업생","기계공학과","한도윤","16","기구 설계와 시제품 제작 과정을 함께 이야기해요.",true],
-    ["student1","단풍","재학생","전자전기공학과","이한결","23","",false],
+    ["student1","단풍","재학생","전자전기공학과","이한결","23","대회 준비와 센서 실습 질문을 받아요.",true],
     ["student2","구름","재학생","기계공학과","박다온","24","",false],
     ["mentor2","유자선배","졸업생","기계공학과","서지안","18","설계 포트폴리오와 도면 검토 경험을 나눠요.",true],
     ["mentor3","파도선배","졸업생","전자전기공학과","윤서진","17","엔코더 신호 수집과 모터 제어 펌웨어를 다뤄요.",true],
@@ -125,6 +125,10 @@ const Club = (() => {
         if(patch)Object.assign(profiles.find(p=>p.id===id),patch);
       }catch{}
     }
+  }
+  for(const p of profiles){
+    if(p.name_searchable===undefined)p.name_searchable=p.id==="student1";
+    Object.defineProperty(p,"directory_name",{get(){return p.approved&&p.listed&&p.name_searchable?(p.member_name??p.name):null;}});
   }
   const sample={profiles,questions:sampleQuestions,answers:sampleReplies};
   let role="visitor";
@@ -226,7 +230,7 @@ const Club = (() => {
     return rpc("own_member_name",{});
   }
   const profileParams=p=>({p_nickname:p.nickname,p_member_name:p.member_name,p_role:p.role,
-    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_company:p.company,p_industry:p.industry});
+    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_name_searchable:p.name_searchable,p_company:p.company,p_industry:p.industry});
   async function updateProfile(p){
     if(!demo)return rpc("update_profile",profileParams(p));
     const {company,industry,...fields}=p;

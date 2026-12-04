@@ -11,8 +11,10 @@ create table public.dolbat_profiles (
   role text not null check (role in ('재학생','졸업생')),
   field public.dolbal_field,
   bio text not null default '' check (length(bio)<=160),
-  listed boolean not null default false check (not listed or role='졸업생'),
-  approved boolean not null default false
+  listed boolean not null default false,
+  approved boolean not null default false,
+  name_searchable boolean not null default false,
+  directory_name text generated always as (case when approved and listed and name_searchable then member_name end) stored
 );
 create function dolbal_internal.member_ok() returns boolean
 language sql stable security definer set search_path='' as $$
@@ -76,7 +78,7 @@ create policy dolbal_questions_read on public.dolbat_questions for select to aut
 using ((select dolbal_internal.member_ok()));
 create policy dolbal_questions_write on public.dolbat_questions for insert to authenticated
 with check (author=(select auth.uid()) and (select dolbal_internal.member_ok()) and
-  (target is null or exists(select 1 from public.dolbat_profiles p where p.id=target and p.approved and p.listed and p.role='졸업생')));
+  (target is null or exists(select 1 from public.dolbat_profiles p where p.id=target and p.approved and p.listed)));
 create policy dolbal_answers_read on public.dolbat_answers for select to authenticated
 using ((select dolbal_internal.member_ok()));
 create policy dolbal_answers_write on public.dolbat_answers for insert to authenticated
@@ -128,6 +130,7 @@ with check (profile_id = (select auth.uid()) and exists (
   select 1 from public.dolbat_profiles p where p.id = profile_id and p.role = '졸업생'
 ));
 
+grant select (name_searchable,directory_name), insert (name_searchable), update (name_searchable) on public.dolbat_profiles to authenticated;
 grant update (listed) on public.dolbat_profiles to authenticated;
 create policy dolbal_grad_visibility on public.dolbat_profiles for update to authenticated
 using (id = (select auth.uid()) and role = '졸업생')
@@ -143,27 +146,29 @@ begin
   on conflict (profile_id) do update set company = excluded.company, industry = excluded.industry;
 end;
 $$;
-create function public.dolbal_join_member(
-  p_nickname text, p_member_name text, p_role text, p_department text, p_bio text,
-  p_company text, p_industry text, p_listed boolean
-) returns void language plpgsql security invoker set search_path = '' as $$
+CREATE OR REPLACE FUNCTION public.dolbal_join_member(p_nickname text, p_member_name text, p_role text, p_department text, p_bio text, p_company text, p_industry text, p_listed boolean, p_name_searchable boolean DEFAULT NULL)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
 begin
   if p_role = '졸업생' and (
     coalesce(p_company,'') !~ '[^[:space:]]' or coalesce(p_industry,'') !~ '[^[:space:]]'
   ) then
     raise exception 'Company and industry are required for graduate registration' using errcode = '23514';
   end if;
-  insert into public.dolbat_profiles(id,nickname,member_name,role,department,bio)
-  values (auth.uid(),p_nickname,p_member_name,p_role,p_department,p_bio);
+  insert into public.dolbat_profiles(id,nickname,member_name,role,department,bio,listed,name_searchable)
+  values (auth.uid(),p_nickname,p_member_name,p_role,p_department,p_bio,coalesce(p_listed,false),coalesce(p_name_searchable,false));
   if p_role = '졸업생' then
     perform public.dolbal_save_employment(p_company,p_industry,p_listed);
   end if;
 end;
-$$;
+$function$
+;
 revoke all on function public.dolbal_save_employment(text,text,boolean),
-  public.dolbal_join_member(text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
+  public.dolbal_join_member(text,text,text,text,text,text,text,boolean,boolean) from public, anon, authenticated;
 grant execute on function public.dolbal_save_employment(text,text,boolean),
-  public.dolbal_join_member(text,text,text,text,text,text,text,boolean) to authenticated;
+  public.dolbal_join_member(text,text,text,text,text,text,text,boolean,boolean) to authenticated;
 
 -- Joining members receive only distinct industry labels from approved graduates.
 create function dolbal_internal.industry_options() returns text[]
@@ -347,10 +352,11 @@ grant delete on public.dolbat_employment to authenticated;
 create policy dolbal_employment_delete_own on public.dolbat_employment for delete to authenticated
 using (profile_id = (select auth.uid()));
 
-create function public.dolbal_update_profile(
-  p_nickname text, p_member_name text, p_role text, p_department text, p_bio text,
-  p_company text, p_industry text, p_listed boolean
-) returns void language plpgsql security invoker set search_path = '' as $$
+CREATE OR REPLACE FUNCTION public.dolbal_update_profile(p_nickname text, p_member_name text, p_role text, p_department text, p_bio text, p_company text, p_industry text, p_listed boolean, p_name_searchable boolean DEFAULT NULL)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
 declare
   member_id uuid := auth.uid();
 begin
@@ -360,7 +366,8 @@ begin
   update public.dolbat_profiles
     set nickname = btrim(p_nickname), member_name = btrim(p_member_name), role = p_role,
         department = btrim(p_department), bio = btrim(coalesce(p_bio, '')),
-        listed = p_role = '졸업생' and coalesce(p_listed, false)
+        listed = coalesce(p_listed, false),
+        name_searchable = coalesce(p_name_searchable, name_searchable)
     where id = member_id;
   if not found then raise exception 'Profile required' using errcode = '42501'; end if;
   if p_role = '졸업생' then
@@ -371,8 +378,9 @@ begin
     delete from public.dolbat_employment where profile_id = member_id;
   end if;
 end;
-$$;
-revoke all on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
-grant execute on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean) to authenticated;
+$function$
+;
+revoke all on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean,boolean) from public, anon, authenticated;
+grant execute on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean,boolean) to authenticated;
 
 commit;
