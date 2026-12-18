@@ -68,7 +68,7 @@ const Club = (() => {
     }
     saveSession(result);
   }
-  const profileCols="id,nickname,role,department,bio,listed,approved,employment:dolbat_employment(company,industry)";
+  const profileCols="id,nickname,role,department,bio,listed,approved,employment:dolbat_employment(company,industry,job_title)";
   const table=(name,query="",opts={})=>api("/rest/v1/dolbat_"+name+(query?"?"+query:""),{auth:true,...opts});
   async function all(name,select,order){
     const rows=[];let cursor="";
@@ -226,11 +226,11 @@ const Club = (() => {
     return rpc("own_member_name",{});
   }
   const profileParams=p=>({p_nickname:p.nickname,p_member_name:p.member_name,p_role:p.role,
-    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_company:p.company,p_industry:p.industry});
+    p_department:p.department,p_bio:p.bio,p_listed:p.listed,p_company:p.company,p_industry:p.industry,p_job_title:p.job_title});
   async function updateProfile(p){
-    if(!demo)return rpc("update_profile",profileParams(p));
-    const {company,industry,...fields}=p;
-    const patch={...fields,employment:p.role==="졸업생"?{company,industry}:null};
+    if(!demo)return rpc("update_profile_with_job",profileParams(p));
+    const {company,industry,job_title,...fields}=p;
+    const patch={...fields,employment:p.role==="졸업생"?{company,industry,job_title}:null};
     localStorage.setItem("dolbat-demo-profile:"+role,JSON.stringify(patch));
     Object.assign(profiles.find(member=>member.id===role),patch);
   }
@@ -265,7 +265,7 @@ const Club = (() => {
 
     hasSession:()=>!!session,role:()=>role,setRole:r=>{role=r==="grad"?"grad":"visitor";localStorage.setItem("dolbal-demo-role",role);},
     authenticate,
-    join:p=>rpc("join_member",profileParams(p)),
+    join:p=>rpc("join_member_with_job",profileParams(p)),
     logout:async()=>{try{if(session)await api("/auth/v1/logout?scope=local",{method:"POST",auth:true});}finally{saveSession(null);}}
   };
 })();

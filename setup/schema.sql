@@ -382,4 +382,42 @@ $function$
 revoke all on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean,boolean) from public, anon, authenticated;
 grant execute on function public.dolbal_update_profile(text,text,text,text,text,text,text,boolean,boolean) to authenticated;
 
+alter table public.dolbat_employment
+  add column job_title text not null default '' check (length(job_title) <= 160);
+grant select (job_title), update (job_title) on public.dolbat_employment to authenticated;
+
+create function public.dolbal_join_member_with_job(
+  p_nickname text, p_member_name text, p_role text, p_department text, p_bio text,
+  p_company text, p_industry text, p_listed boolean, p_job_title text
+) returns void language plpgsql security invoker set search_path = '' as $
+begin
+  perform public.dolbal_join_member(p_nickname, p_member_name, p_role, p_department,
+    p_bio, p_company, p_industry, p_listed);
+  if p_role = '졸업생' then
+    update public.dolbat_employment set job_title = btrim(coalesce(p_job_title, ''))
+      where profile_id = auth.uid();
+    if not found then raise exception 'Graduate employment record required'; end if;
+  end if;
+end;
+$;
+revoke all on function public.dolbal_join_member_with_job(text,text,text,text,text,text,text,boolean,text) from public, anon, authenticated;
+grant execute on function public.dolbal_join_member_with_job(text,text,text,text,text,text,text,boolean,text) to authenticated;
+
+create function public.dolbal_update_profile_with_job(
+  p_nickname text, p_member_name text, p_role text, p_department text, p_bio text,
+  p_company text, p_industry text, p_listed boolean, p_job_title text
+) returns void language plpgsql security invoker set search_path = '' as $
+begin
+  perform public.dolbal_update_profile(p_nickname, p_member_name, p_role, p_department,
+    p_bio, p_company, p_industry, p_listed);
+  if p_role = '졸업생' then
+    update public.dolbat_employment set job_title = btrim(coalesce(p_job_title, ''))
+      where profile_id = auth.uid();
+    if not found then raise exception 'Graduate employment record required'; end if;
+  end if;
+end;
+$;
+revoke all on function public.dolbal_update_profile_with_job(text,text,text,text,text,text,text,boolean,text) from public, anon, authenticated;
+grant execute on function public.dolbal_update_profile_with_job(text,text,text,text,text,text,text,boolean,text) to authenticated;
+
 commit;

@@ -114,7 +114,7 @@ function paint(){
   else if(phase==="error")main='<div class="empty"><strong>게시판을 불러오지 못했어요.</strong>'+esc(failure)+'<div>'+button("retry","다시 불러오기")+(Club.hasSession()?button("logout","로그아웃"):"")+'</div></div>';
   else if(!enabled)main='<div class="empty"><strong>'+(state.me?"부원 확인을 기다리고 있어요.":"돌밭 부원 전용 공간이에요.")+'</strong><p>'+(state.me?"승인이 끝나면 질문·답변과 부원 명단을 볼 수 있어요.":"졸업생과 재학생 모두 가입 후 참여할 수 있어요.")+'</p>'+button("account",state.me?"가입 상태 보기":"참여하기","solid")+'</div>';
   else {
-    const searchBox='<label class="search"><input type="search" id="search" autocomplete="off" aria-label="검색" placeholder="'+(mentors?"닉네임, 전공, 재학·졸업, 회사 검색":"질문 제목, 주제, 본문, 답변 검색")+'" value="'+esc(query)+'"></label>';
+    const searchBox='<label class="search"><input type="search" id="search" autocomplete="off" aria-label="검색" placeholder="'+(mentors?"닉네임, 전공, 재학·졸업, 회사, 직무 검색":"질문 제목, 주제, 본문, 답변 검색")+'" value="'+esc(query)+'"></label>';
     const answerStatusFilter='<div class="mobile-filter-wrap"><select aria-label="답변 상태" class="mobile-filter" id="mfilter">'+picks(["전체 질문","답변 기다리는 중","답변 있음"],status||"전체 질문")+'</select></div>';
     const topicFilter='<select class="topic-filter" id="topicFilter" aria-label="질문 주제">'+
       '<option value="">전체 주제</option>'+picks([...questionTopics,"미분류"],topic)+'</select>';
@@ -130,7 +130,7 @@ function results(){
   const words=norm(query).split(/\s+/).filter(Boolean);
   const match=s=>words.every(w=>norm(s).includes(w));
   if(view==="mentors"){
-    const list=state.profiles.filter(p=>directoryMember(p)&&match([p.nickname,p.role,p.department,p.employment?.company,p.employment?.industry,p.bio].join(" ")));
+    const list=state.profiles.filter(p=>directoryMember(p)&&match([p.nickname,p.role,p.department,p.employment?.company,p.employment?.industry,p.employment?.job_title,p.bio].join(" ")));
     $("#total").textContent=list.length+"명";root.innerHTML=list.length?'<div class="mentor-grid">'+list.map(p=>'<button class="mentor" data-act="profile" data-id="'+esc(p.id)+'"><div class="personline"><span class="avatar">'+esc(p.nickname[0])+'</span><div><h3>'+esc(p.nickname)+'</h3><span class="meta">'+esc([p.role,p.department].filter(Boolean).join(' · '))+'</span></div></div>'+employmentSummary(p)+'<p>'+esc(p.bio||"질문을 기다리고 있어요.")+'</p></button>').join("")+'</div>':emptyResults();return;
   }
   const grouped=new Map();for(const a of state.answers){if(!grouped.has(a.question_id))grouped.set(a.question_id,[]);grouped.get(a.question_id).push(a);}
@@ -386,9 +386,9 @@ function trendForm(){
 }
 function employmentSummary(profile){
   const job=profile.employment;
-  if(!job?.company && !job?.industry)return "";
+  if(!job?.company && !job?.industry && !job?.job_title)return "";
   const fact=(label,value)=>value?'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>':"";
-  return '<dl class="employment-summary">'+fact("근무 회사",job.company)+fact("업종",job.industry)+'</dl>';
+  return '<dl class="employment-summary">'+fact("근무 회사",job.company)+fact("업종",job.industry)+fact("직무",job.job_title)+'</dl>';
 }
 function workFields(profile={}, signup=false){
   const job=profile.employment || {};
@@ -398,11 +398,12 @@ function workFields(profile={}, signup=false){
   return '<label>근무 회사'+fieldStatus+'<input type="text" name="company" maxlength="160" placeholder="'+companyHint+'" value="'+esc(job.company)+'"></label>'+
     '<label>업종'+fieldStatus+'<select id="industryChoice" name="industry_choice"><option value="">직접 입력</option></select></label>'+
     '<label id="industryManual">업종 직접 입력<input type="text" name="industry" maxlength="160" placeholder="'+industryHint+'" value="'+esc(job.industry)+'"></label>'+
-    '<small>승인된 졸업생이 적은 업종명은 가입할 때 선택지로 제공돼요.</small>';
+    '<small>승인된 졸업생이 적은 업종명은 가입할 때 선택지로 제공돼요.</small>'+
+    '<label>직무 (선택)<input type="text" name="job_title" maxlength="160" placeholder="예: 기구 설계, 임베디드 소프트웨어 개발" value="'+esc(job.job_title)+'"></label>';
 }
 function visibilityField(me){
   return '<label class="tick"><input type="checkbox" name="listed"'+(me.listed?' checked':'')+'> 부원 찾기에 내 프로필 표시 · 지정 질문 받기</label>'+
-    '<small>승인된 부원이 닉네임과 소개를 볼 수 있어요. 졸업생은 회사와 업종도 표시돼요.</small>';
+    '<small>승인된 부원이 닉네임과 소개를 볼 수 있어요. 졸업생은 회사, 업종, 직무도 표시돼요.</small>';
 }
 async function wireIndustry(onChange=()=>{}){
   const choice=$("#industryChoice"), manual=$("#industryManual");
@@ -419,7 +420,7 @@ async function wireIndustry(onChange=()=>{}){
   }catch{ /* Direct entry remains available when suggestions cannot load. */ }
 }
 function workValues(form){
-  return {company:form.get("company").trim(),industry:(form.get("industry_choice")||form.get("industry")).trim()};
+  return {job_title:form.get("job_title").trim(),company:form.get("company").trim(),industry:(form.get("industry_choice")||form.get("industry")).trim()};
 }
 async function editProfile(){
   if(!state.me)return;
@@ -506,7 +507,7 @@ function profileForm(profile){
   syncWorkRequirements();
   formRun(form,async f=>{
     const role=f.get("role"), graduate=role==="졸업생";
-    const work=graduate?workValues(f):{company:"",industry:""};
+    const work=graduate?workValues(f):{company:"",industry:"",job_title:""};
     if(!editing&&graduate&&(!work.company||!work.industry))throw Error("근무 회사와 업종을 입력해 주세요.");
     const nickname=f.get("nickname").trim(), member_name=f.get("member_name").trim();
     if(!nickname||!member_name)throw Error("이름과 닉네임을 입력해 주세요.");
